@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gopala Dairy (AI Edition)</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#2563eb">
+    
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐄</text></svg>">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;700&display=swap" rel="stylesheet">
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, writeBatch } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        
+        // FIX: Use the latest library to support new models
+        import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+        // --- FIREBASE KEYS ---
+        const firebaseConfig = {
+          apiKey: "AIzaSyBEg6xtM4SXd9SIglIJFn-szFDODaFlK7A",
+          authDomain: "gopaladairy-e635f.firebaseapp.com",
+          projectId: "gopaladairy-e635f",
+          storageBucket: "gopaladairy-e635f.firebasestorage.app",
+          messagingSenderId: "386096952866",
+          appId: "1:386096952866:web:e99851636eeb140e0e7c7b",
+          measurementId: "G-BTDWW13FZ5"
+        };
+
+        // --- GEMINI AI KEY ---
+        const GEMINI_API_KEY = "AIzaSyCUrH-TXFo9MaXR-_U20M9zsL7bPof_bEo";
+        
+        try {
+            // Initialize Firebase
+            const app = initializeApp(firebaseConfig);
+            const db = getFirestore(app);
+            window.db = db;
+            window.fs = { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, writeBatch };
+            
+            // Initialize Gemini
+            const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+            
+            // FIX: Updated to 'gemini-2.5-flash' as 1.5 is retired in your region/version
+            window.geminiModel = genAI.getGenerativeModel({ model: "gemini-2.5-flash"});
+            
+            console.log("Gopala Systems Online");
+        } catch (error) {
+            console.error(error);
+            alert("System Init Error: " + error.message);
+        }
+    </script>
+    
+    <style>
+        body { background-color: #f8fafc; color: #0f172a; font-family: 'Open Sans', sans-serif; margin: 0; padding-bottom: 90px; -webkit-tap-highlight-color: transparent; }
+        .loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f8fafc; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .card { background: white; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); transition: all 0.2s; }
+        input, select, textarea { border: 1px solid #cbd5e1; border-radius: 0.5rem; padding: 0.75rem; width: 100%; background: #fff; font-size: 14px; color: #1e293b; transition: border-color 0.2s; }
+        input:focus, select:focus, textarea:focus { outline: 2px solid #3b82f6; border-color: transparent; }
+        label { display: block; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 0.25rem; }
+        .btn { padding: 0.75rem; border-radius: 0.75rem; font-weight: 600; width: 100%; display: flex; justify-content: center; align-items: center; cursor: pointer; font-size: 14px; transition: all 0.2s; border:none;}
+        .btn-primary { background: #2563eb; color: white; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2); }
+        .btn-secondary { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .btn-danger { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+        
+        /* CHAT STYLES */
+        .chat-bubble { padding: 12px 16px; border-radius: 16px; margin-bottom: 10px; font-size: 14px; max-width: 85%; line-height: 1.5; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .chat-user { background: #2563eb; color: white; align-self: flex-end; border-bottom-right-radius: 4px; margin-left: auto; }
+        .chat-ai { background: #ffffff; color: #1e293b; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #e2e8f0; }
+        .image-preview { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; border: 2px solid #2563eb; }
+        .preview-container { position: relative; display: inline-block; margin-right: 8px; }
+        .remove-img { position: absolute; top: -6px; right: -6px; background: red; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 12px; display: flex; justify-content: center; align-items: center; cursor: pointer; border: 2px solid white; }
+
+        /* RECEIPT STYLES */
+        .receipt-paper { background: white; padding: 15px; width: 100%; max-width: 300px; margin: 0 auto; font-family: 'Inconsolata', monospace; font-size: 12px; color: #000; line-height: 1.4; }
+        .receipt-header { text-align: center; margin-bottom: 10px; }
+        .receipt-brand { font-size: 16px; font-weight: bold; text-transform: uppercase; margin-bottom: 2px; }
+        .receipt-divider { border-top: 1px dashed #000; margin: 8px 0; }
+        .receipt-row { display: flex; justify-content: space-between; }
+        .receipt-bold { font-weight: 700; }
+        .receipt-footer { text-align: center; margin-top: 15px; font-size: 10px; }
+        .cut-line { border-top: 2px dotted #000; margin: 20px 0; position: relative; }
+        .cut-line::after { content: '✂️ Cut Here'; position: absolute; top: -10px; right: 0; background: #fff; padding-left: 5px; font-size: 10px;}
+        .qr-container { display: flex; flex-direction: column; align-items: center; margin-top: 10px; }
+        .qr-label { font-size: 10px; margin-bottom: 2px; font-weight: bold; }
+        
+        #hidden-bill-template { position: absolute; top: -9999px; left: -9999px; width: 320px; background: white; padding: 20px; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; } .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        #error-box { display: none; padding: 20px; text-align: center; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; border: 2px solid red; border-radius: 12px; z-index: 10000; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+
+        @media print { 
+            body * { visibility: hidden; } 
+            #preview-area, #preview-area * { visibility: visible; } 
+            #preview-area { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; }
+            .receipt-paper { max-width: 100%; width: 80mm; padding: 5px; page-break-after: always; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading-screen">
+        <div style="width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px;"></div>
+        <b style="color:#3b82f6;">Connecting to Cloud...</b>
+        <button onclick="document.getElementById('loading').style.display='none'" style="margin-top:20px; padding:8px 16px; background:#f1f5f9; color:#475569; border-radius:6px; font-weight:bold; border:1px solid #cbd5e1;">Working Offline?</button>
+    </div>
+    
+    <div id="error-box">
+        <h3>⚠️ Error</h3><p id="error-msg"></p>
+        <button onclick="location.reload()" class="btn btn-danger">Reload App</button>
+    </div>
+
+    <div id="hidden-bill-template"></div>
+    <div id="root"></div>
+
+    <script>
+        window.onerror = function(msg, source, lineno) {
+            document.getElementById('loading').style.display = 'none';
+            console.error(msg);
+        };
+        setTimeout(() => { if(document.getElementById('loading')) document.getElementById('loading').style.display = 'none'; }, 8000);
+    </script>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect, useRef } = React;
+        const { createRoot } = ReactDOM;
+
+        // --- 1. GLOBAL HELPERS ---
+        const checkDb = () => {
+            if (!window.fs || !window.db) {
+                alert("Connection Error: Firebase not loaded. Check internet.");
+                return false;
+            }
+            return true;
+        };
+
+        const formatDate = (d) => { 
+            try { 
+                const date = new Date(d);
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            } catch { return ''; } 
+        };
+        const getDayMonth = (dateStr) => {
+            try {
+                const d = new Date(dateStr);
+                return { day: String(d.getDate()).padStart(2,'0'), month: d.toLocaleString('default',{month:'short'}).toUpperCase() };
+            } catch { return {day:'--', month:'--'}; }
+        };
+        const todayStr = formatDate(new Date());
+        const formatCurrency = (amount) => '₹' + Math.round(Number(amount) || 0).toLocaleString('en-IN');
+        const formatLiters = (qty) => (Number(qty) || 0).toFixed(1) + ' L';
+        const BREEDS = { Buffalo: ['Murrah', 'Surti', 'Jaffrabadi', 'Local'], Cow: ['Gir', 'Sahiwal', 'HF', 'Jersey', 'Local'] };
+        const DAIRIES = ['Amul', 'Mother Dairy', 'Gyaan', 'Other'];
+        
+        const generateUpiString = (upiId, name, amount) => {
+             if (!upiId) return '';
+             const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent("Gopala Dairy")}&am=${amount}&cu=INR`;
+             try { const qr = new QRious({ value: upiUrl, size: 150, level: 'H' }); return qr.toDataURL(); } catch(e) { return ''; }
+        };
+        const addDays = (dateStr, days) => {
+            if(!dateStr) return '';
+            const d = new Date(dateStr);
+            d.setHours(12,0,0,0);
+            d.setDate(d.getDate() + days);
+            return formatDate(d);
+        };
+
+        // --- 2. COMPONENTS ---
+        const Icon = ({ name, size=20, className="" }) => {
+            const ref = useRef(null);
+            useEffect(() => {
+                if (ref.current && window.lucide?.icons[name]) {
+                    ref.current.innerHTML = '';
+                    const svg = window.lucide.createElement(window.lucide.icons[name]);
+                    svg.setAttribute('width', size); svg.setAttribute('height', size);
+                    if(className) svg.setAttribute('class', className);
+                    ref.current.appendChild(svg);
+                }
+            }, [name]);
+            return <span ref={ref} className="inline-flex items-center justify-center"></span>;
+        };
+        const Card = ({children, className=""}) => <div className={`card ${className}`}>{children}</div>;
+        const Stat = ({label, val, subtext, icon, color="blue", onClick}) => (
+            <div onClick={onClick} className={`card flex justify-between items-center ${onClick?'cursor-pointer active:bg-slate-50':''}`}>
+                <div><p className="text-[10px] text-slate-500 font-bold uppercase">{label}</p><p className="text-xl font-bold text-slate-800">{val}</p>{subtext && <p className="text-[10px] text-slate-500">{subtext}</p>}</div>
+                <div className={`p-2 rounded-full bg-${color}-50 text-${color}-600`}><Icon name={icon} size={20}/></div>
+            </div>
+        );
+        const MiniStat = ({label, val, color="slate"}) => (<div className={`bg-${color}-50 border border-${color}-100 p-2 rounded text-center`}><div className={`text-[10px] font-bold text-${color}-600 uppercase`}>{label}</div><div className={`font-bold text-${color}-800 text-lg`}>{val}</div></div>);
+        const Section = ({ title, children, defaultOpen=true }) => {
+            const [isOpen, setIsOpen] = useState(defaultOpen);
+            return (<div className="mb-4"><button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center px-2 py-2 mb-2 bg-slate-100/50 rounded-lg"><div className="flex items-center gap-2"><div className="h-4 w-1 bg-blue-500 rounded-full"></div><span className="font-bold text-slate-700 text-xs uppercase tracking-wider">{title}</span></div><Icon name={isOpen ? "ChevronUp" : "ChevronDown"} size={14} className="text-slate-400"/></button>{isOpen && <div className="grid grid-cols-2 gap-3">{children}</div>}</div>);
+        };
+
+        // --- 3. MAIN APP ---
+        function App() {
+            // FIREBASE DATA STATES
+            const [livestock, setLivestock] = useState([]);
+            const [customers, setCustomers] = useState([]);
+            const [milkLogs, setMilkLogs] = useState([]);
+            const [expenses, setExpenses] = useState([]);
+            const [cmsLogs, setCmsLogs] = useState([]);
+            const [productionLogs, setProductionLogs] = useState([]);
+            
+            // SETTINGS
+            const [settings, setSettings] = useState(() => {
+                try { return JSON.parse(localStorage.getItem('settings')) || { upi: '' }; } catch { return { upi: '' }; }
+            });
+
+            // UI STATES
+            const [tab, setTab] = useState('dashboard');
+            const [milkSubTab, setMilkSubTab] = useState('retail');
+            const [billingTab, setBillingTab] = useState('pos');
+            const [modal, setModal] = useState(null);
+            const [formData, setFormData] = useState({});
+            const [dataMenu, setDataMenu] = useState(false);
+            const [installHelp, setInstallHelp] = useState(false);
+            const [deleteConfig, setDeleteConfig] = useState(null);
+            const [warningModal, setWarningModal] = useState(null);
+            const [receiptPreview, setReceiptPreview] = useState(null);
+            const [animalTab, setAnimalTab] = useState('profile');
+            const [startupAlerts, setStartupAlerts] = useState(null); 
+
+            // AI & CHAT STATES
+            const [chatHistory, setChatHistory] = useState([
+                {role: 'model', text: 'Namaste! I am Gopala AI. I can analyze your herd health, track sales trends, or draft messages for customers. How can I help?'}
+            ]);
+            const [chatInput, setChatInput] = useState('');
+            const [isChatLoading, setIsChatLoading] = useState(false);
+            const [chatImage, setChatImage] = useState(null); // Base64 image storage
+            const fileInputRef = useRef(null);
+
+            // SEARCH STATES
+            const [searchTerm, setSearchTerm] = useState('');
+            const [customerSearch, setCustomerSearch] = useState('');
+            const [expenseSearch, setExpenseSearch] = useState('');
+            const [milkSearch, setMilkSearch] = useState('');
+            const [milkFilterStart, setMilkFilterStart] = useState('');
+            const [milkFilterEnd, setMilkFilterEnd] = useState('');
+            const [dashboardPeriod, setDashboardPeriod] = useState('today');
+            const [dashboardDate, setDashboardDate] = useState(todayStr);
+            const [reportMonth, setReportMonth] = useState(todayStr.substring(0, 7));
+            const [reportSelectedCustIds, setReportSelectedCustIds] = useState([]);
+            const [billItems, setBillItems] = useState([]);
+            const [billCust, setBillCust] = useState({name:'', phone:''});
+            const [billInput, setBillInput] = useState({item:'Buffalo Milk', qty:1, rate:65});
+            const [isCustomerSale, setIsCustomerSale] = useState(false);
+            const [selectedCustIds, setSelectedCustIds] = useState([]);
+            
+            // ACCORDION STATES
+            const [retailExpanded, setRetailExpanded] = useState({});
+            const [prodExpanded, setProdExpanded] = useState({});
+            const [wholesaleExpanded, setWholesaleExpanded] = useState({});
+            const [expenseExpanded, setExpenseExpanded] = useState({});
+
+            const toggleExpanded = (setFunc, date) => { setFunc(prev => ({...prev, [date]: !prev[date]})); };
+
+            // --- FIREBASE LISTENERS ---
+            useEffect(() => {
+                const initSync = () => {
+                    if(!window.fs) { setTimeout(initSync, 500); return; }
+                    
+                    const subs = [];
+                    const cols = [
+                        { name: 'livestock', set: setLivestock },
+                        { name: 'customers', set: setCustomers },
+                        { name: 'milk', set: setMilkLogs },
+                        { name: 'expenses', set: setExpenses },
+                        { name: 'cms', set: setCmsLogs },
+                        { name: 'production', set: setProductionLogs }
+                    ];
+
+                    cols.forEach(c => {
+                        const q = window.fs.query(window.fs.collection(window.db, c.name));
+                        const unsub = window.fs.onSnapshot(q, (snap) => {
+                            const data = snap.docs.map(doc => ({ ...doc.data(), firebaseId: doc.id }));
+                            c.set(data);
+                        });
+                        subs.push(unsub);
+                    });
+                    
+                    if(document.getElementById('loading')) document.getElementById('loading').style.display = 'none';
+                    return () => subs.forEach(u => u());
+                };
+                
+                initSync();
+            }, []);
+
+            useEffect(() => { localStorage.setItem('settings', JSON.stringify(settings)); }, [settings]);
+
+            // --- ALERT LOGIC ---
+            useEffect(() => {
+                if (!livestock.length) return;
+                const alerts = [];
+                const today = new Date(); today.setHours(0,0,0,0);
+                const limit = new Date(today); limit.setDate(limit.getDate() + 3); 
+                livestock.forEach(a => {
+                    (a.vaccinations || []).forEach(v => {
+                        if (v.nextDue) {
+                            const d = new Date(v.nextDue); const dNorm = new Date(d); dNorm.setHours(0,0,0,0);
+                            if (dNorm >= today && dNorm <= limit) {
+                                const daysLeft = Math.ceil((dNorm - today) / (1000 * 60 * 60 * 24));
+                                alerts.push({ id: Math.random(), title: `💉 Vaccine Due: ${a.name}`, desc: `${v.name} is due ${daysLeft === 0 ? 'TODAY' : 'in ' + daysLeft + ' days'}`, type: 'urgent' });
+                            }
+                        }
+                    });
+                    if (a.insurance?.expiry) {
+                        const d = new Date(a.insurance.expiry); const dNorm = new Date(d); dNorm.setHours(0,0,0,0);
+                        if (dNorm >= today && dNorm <= limit) {
+                            const diffTime = dNorm - today;
+                            const daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                            alerts.push({ id: Math.random(), title: `🛡️ Insurance Expiry: ${a.name}`, desc: `Policy expires ${daysLeft === 0 ? 'TODAY' : 'in ' + daysLeft + ' days'}`, type: 'warning' });
+                        }
+                    }
+                });
+                if (alerts.length > 0) setStartupAlerts(alerts);
+            }, [livestock]);
+
+            // --- GOPALA AI FUNCTIONS ---
+            const handleImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    setChatImage(reader.result); // Stores base64
+                };
+                reader.readAsDataURL(file);
+            };
+
+           const handleSendMessage = async () => {
+                if (!chatInput.trim() && !chatImage) return;
+                
+                const userMsg = chatInput;
+                const userImg = chatImage;
+                
+                setChatInput('');
+                setChatImage(null);
+                setChatHistory(prev => [...prev, {role: 'user', text: userMsg, image: userImg}]);
+                setIsChatLoading(true);
+
+                try {
+                    const parts = [];
+                    
+                    if (userMsg) {
+                        // 1. DATA ENGINE: Get Raw Logs for Context (Last 60 Days)
+                        const today = new Date();
+                        const limitDate = new Date();
+                        limitDate.setDate(today.getDate() - 60); // 60 Day lookback
+                        const limitStr = formatDate(limitDate);
+
+                        // Helpers to format logs for AI reading
+                        const formatMilk = (l) => `${l.date}: ${l.shift} - ${l.customer} took ${l.amt}L @ ₹${l.price} (${l.type})`;
+                        const formatWholesale = (l) => `${l.date}: Sold to ${l.center} - ${l.qty}L for ₹${l.total}`;
+                        const formatExpense = (e) => `${e.date}: ₹${e.amt} for ${e.cat} (${e.notes})`;
+
+                        // Filter database arrays
+                        const rawMilk = milkLogs.filter(l => l.date >= limitStr).map(formatMilk).join('\n');
+                        const rawWholesale = cmsLogs.filter(l => l.date >= limitStr).map(formatWholesale).join('\n');
+                        const rawExpenses = expenses.filter(l => l.date >= limitStr).map(formatExpense).join('\n');
+                        
+                        // Herd status is always relevant
+                        const herdStatus = livestock.map(a => `${a.name} (${a.tag}): ${a.status} [Insem: ${a.inseminationDate || 'N/A'}]`).join('\n');
+
+                        // 2. CONSTRUCT THE "DATA DUMP" PROMPT
+                        const prompt = `
+                        You are 'Gopala AI', the farm manager.
+                        
+                        --- CURRENT DATE: ${new Date().toISOString().split('T')[0]} ---
+                        
+                        Here is the RAW DATABASE of operations (Last 60 Days). 
+                        Use this raw data to calculate answers for specific dates or ranges.
+                        
+                        [HERD DATABASE]
+                        ${herdStatus}
+
+                        [RETAIL SALES LOGS]
+                        ${rawMilk}
+
+                        [WHOLESALE LOGS]
+                        ${rawWholesale}
+
+                        [EXPENSE LOGS]
+                        ${rawExpenses}
+
+                        USER QUESTION: "${userMsg}"
+
+                        --- INSTRUCTIONS ---
+                        1. If the user asks for a specific date (e.g., "Jan 10"), filter the logs above for that date and sum the numbers yourself.
+                        2. "Sales" = Retail Revenue + Wholesale Revenue.
+                        3. "Production" = Sum of Liters in logs.
+                        4. Show your math briefly (e.g., "Retail: ₹500 + Wholesale: ₹200 = ₹700").
+                        5. Use CAPITAL HEADERS for readability.
+                        `;
+                        
+                        parts.push({ text: prompt });
+                    } else {
+                        parts.push({ text: "Analyze this image. Identify cows, health symptoms, receipts, or equipment." });
+                    }
+
+                    if (userImg) {
+                        const base64Data = userImg.split(',')[1];
+                        parts.push({ inlineData: { mimeType: "image/jpeg", data: base64Data } });
+                    }
+
+                    const result = await window.geminiModel.generateContent(parts);
+                    const response = result.response;
+                    const text = response.text();
+                    
+                    setChatHistory(prev => [...prev, {role: 'model', text: text}]);
+                } catch (error) {
+                    console.error("AI Error:", error);
+                    setChatHistory(prev => [...prev, {role: 'model', text: "I'm having trouble analyzing the database. Please try again."}]);
+                } finally {
+                    setIsChatLoading(false);
+                }
+            };
+
+            // --- CRUD ACTIONS ---
+            const handleMigration = async () => {
+                if(!checkDb()) return;
+                if(!confirm("Upload local phone data to Firebase?")) return;
+                const map = { livestock: 'livestock', customers: 'customers', milk: 'milkLogs', expenses: 'expenses', cms: 'cmsLogs', production: 'productionLogs' };
+                let count = 0;
+                try {
+                    const batch = window.fs.writeBatch(window.db);
+                    for (let [cloudName, localKey] of Object.entries(map)) {
+                        const localData = JSON.parse(localStorage.getItem(localKey) || '[]');
+                        for (let item of localData) {
+                            const ref = window.fs.doc(window.fs.collection(window.db, cloudName));
+                            batch.set(ref, item); 
+                            count++;
+                        }
+                    }
+                    await batch.commit();
+                    alert(`Success! Uploaded ${count} items.`);
+                } catch(e) { alert("Error: " + e.message); }
+            };
+
+            const handleJsonRestore = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                if (!checkDb()) return;
+                if (!confirm("⚠️ Upload this backup to the Cloud?")) return;
+
+                document.getElementById('loading').style.display = 'flex';
+
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    try {
+                        const data = JSON.parse(event.target.result);
+                        const batch = window.fs.writeBatch(window.db);
+                        let count = 0;
+
+                        const map = { livestock: 'livestock', customers: 'customers', milkLogs: 'milk', expenses: 'expenses', cmsLogs: 'cms', productionLogs: 'production' };
+
+                        for (let [jsonKey, colName] of Object.entries(map)) {
+                            if (data[jsonKey] && Array.isArray(data[jsonKey])) {
+                                data[jsonKey].forEach(item => {
+                                    const ref = window.fs.doc(window.fs.collection(window.db, colName));
+                                    const cleanItem = { ...item };
+                                    delete cleanItem.id; 
+                                    batch.set(ref, cleanItem);
+                                    count++;
+                                });
+                            }
+                        }
+
+                        if (count > 0) {
+                            await batch.commit();
+                            alert(`✅ Success! Uploaded ${count} records.`);
+                        } else {
+                            alert("⚠️ No valid data found.");
+                        }
+                    } catch (err) {
+                        alert("Error parsing file: " + err.message);
+                    } finally {
+                        document.getElementById('loading').style.display = 'none';
+                        setDataMenu(false);
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            };
+
+            const executeSave = async () => {
+                if(!checkDb()) return;
+                const id = formData.id || Date.now(); 
+                const d = {...formData, id};
+                let colName = '';
+                
+                if(modal === 'animal') colName = 'livestock';
+                if(modal === 'customer') colName = 'customers';
+                if(modal === 'production') colName = 'production';
+                if(modal === 'expense') colName = 'expenses';
+                if(modal === 'cms') colName = 'cms';
+                if(modal === 'milk') colName = 'milk';
+
+                try {
+                    if(modal==='animal') {
+                        // FIX: Use || '' to prevent undefined errors in Firestore
+                        const ins = { 
+                            policyNo: formData.policyNo || '', 
+                            provider: formData.provider || '', 
+                            expiry: formData.policyExp || '', 
+                            premium: formData.premium || '', 
+                            start: formData.policyStart || '' 
+                        };
+                        const newAnimal = { ...d, insurance: ins, vaccinations: formData.vaccinations || [] };
+                        
+                        delete newAnimal.policyNo; delete newAnimal.provider; delete newAnimal.insuranceProvider;
+                        delete newAnimal.policyExp; delete newAnimal.premium; delete newAnimal.policyStart;
+                        delete newAnimal.vaccineName; delete newAnimal.vaccineDate; delete newAnimal.vaccineRepeat; delete newAnimal.vaccineCost; delete newAnimal.medicineName;
+                        delete newAnimal.firebaseId;
+
+                        if (formData.firebaseId) await window.fs.updateDoc(window.fs.doc(window.db, colName, formData.firebaseId), newAnimal);
+                        else await window.fs.addDoc(window.fs.collection(window.db, colName), newAnimal);
+                    }
+                    else if (modal === 'milk' && isCustomerSale) {
+                        const batch = window.fs.writeBatch(window.db);
+                        selectedCustIds.forEach((cid, i) => {
+                            const c = customers.find(x => x.id === cid);
+                            if (c) {
+                                const newRef = window.fs.doc(window.fs.collection(window.db, 'milk'));
+                                const entry = {
+                                    id: Date.now() + i, date: d.date, shift: d.shift, 
+                                    type: formData.deliveryStatus === 'skipped' ? 'Mix' : 'Buffalo', 
+                                    amt: formData.deliveryStatus === 'skipped' ? 0 : Number(c.subBuffalo) + Number(c.subCow),
+                                    price: Number(c.priceBuffalo), customer: c.name, notes: formData.deliveryStatus === 'skipped' ? 'Skipped' : 'Delivered'
+                                };
+                                batch.set(newRef, entry);
+                            }
+                        });
+                        await batch.commit();
+                    } else {
+                        const cleanD = {...d}; delete cleanD.firebaseId;
+                        if(modal==='cms') cleanD.total = Number(cleanD.qty)*Number(cleanD.rate);
+
+                        if (formData.firebaseId) await window.fs.updateDoc(window.fs.doc(window.db, colName, formData.firebaseId), cleanD);
+                        else await window.fs.addDoc(window.fs.collection(window.db, colName), cleanD);
+                    }
+                    setModal(null);
+                } catch(e) { alert("Save Error: " + e.message); }
+            };
+
+            const confirmLog = () => {
+                if ((modal === 'milk' || modal === 'cms') && !isCustomerSale && formData.deliveryStatus !== 'skipped') {
+                    const hasProd = productionLogs.some(p => p.date === formData.date && p.type === formData.type);
+                    if (!hasProd && !confirm(`No ${formData.type} production logged. Continue?`)) return;
+                }
+                executeSave();
+            };
+
+            const saveAnimal = () => executeSave();
+            const saveCustomer = () => executeSave();
+            const saveLog = () => confirmLog();
+
+            const handleDelete = async () => {
+                if(!checkDb()) return;
+                if(!deleteConfig?.firebaseId) return alert("Error: No Cloud ID found. Try migrating data.");
+                try {
+                    await window.fs.deleteDoc(window.fs.doc(window.db, deleteConfig.type, deleteConfig.firebaseId));
+                    setDeleteConfig(null);
+                } catch(e) { alert("Delete failed: " + e.message); }
+            };
+
+            const addVaccination = () => {
+                if(!formData.vaccineName || !formData.vaccineDate) return alert("Fill details");
+                const cost = Number(formData.vaccineCost) || 0;
+                const days = Number(formData.vaccineRepeat) || 30;
+                const dailyCost = cost / days;
+                const newVac = {
+                    id: Date.now(), name: formData.vaccineName, medicine: formData.medicineName,
+                    date: formData.vaccineDate, repeat: days, cost: cost, dailyCost: dailyCost,
+                    nextDue: new Date(new Date(formData.vaccineDate).getTime() + (days * 86400000)).toISOString().split('T')[0]
+                };
+                setFormData(prev => ({ ...prev, vaccinations: [...(prev.vaccinations||[]), newVac], vaccineName: '', vaccineCost: '', medicineName: '' }));
+            };
+
+            const deleteVaccination = (vaxId) => {
+                if(!confirm("Remove vaccination?")) return;
+                setFormData(prev => ({ ...prev, vaccinations: prev.vaccinations.filter(v => v.id !== vaxId) }));
+            };
+
+            // --- COMPUTED LOGIC ---
+            const herdList = useMemo(() => (livestock || []).filter(a => (a.name + (a.tag || '')).toLowerCase().includes(searchTerm.toLowerCase())), [livestock, searchTerm]);
+            const filteredCustomers = useMemo(() => (customers || []).filter(c => (c.name + c.phone).toLowerCase().includes(customerSearch.toLowerCase())), [customers, customerSearch]);
+            const filteredExpenses = useMemo(() => (expenses || []).filter(e => (e.cat + e.notes).toLowerCase().includes(expenseSearch.toLowerCase())).sort((a,b)=> new Date(b.date)-new Date(a.date)), [expenses, expenseSearch]);
+            
+            const prodList = useMemo(() => (productionLogs||[]).filter(l => (milkFilterStart ? l.date >= milkFilterStart : true) && (milkFilterEnd ? l.date <= milkFilterEnd : true) && (l.animal||'Bulk').toLowerCase().includes(milkSearch.toLowerCase())).sort((a,b)=>new Date(b.date)-new Date(a.date)), [productionLogs, milkFilterStart, milkFilterEnd, milkSearch]);
+            const retailList = useMemo(() => (milkLogs||[]).filter(l => (milkFilterStart ? l.date >= milkFilterStart : true) && (milkFilterEnd ? l.date <= milkFilterEnd : true) && (l.customer||'').toLowerCase().includes(milkSearch.toLowerCase())).sort((a,b)=>new Date(b.date)-new Date(a.date)), [milkLogs, milkFilterStart, milkFilterEnd, milkSearch]);
+            const wholesaleList = useMemo(() => (cmsLogs||[]).filter(l => (milkFilterStart ? l.date >= milkFilterStart : true) && (milkFilterEnd ? l.date <= milkFilterEnd : true) && (l.center||'').toLowerCase().includes(milkSearch.toLowerCase())).sort((a,b)=>new Date(b.date)-new Date(a.date)), [cmsLogs, milkFilterStart, milkFilterEnd, milkSearch]);
+
+            const groupedRetailList = useMemo(() => {
+                const groups = {};
+                retailList.forEach(l => {
+                    if (!groups[l.date]) { groups[l.date] = { date: l.date, logs: [], totalL: 0, totalRev: 0 }; }
+                    groups[l.date].logs.push(l);
+                    groups[l.date].totalL += Number(l.amt);
+                    groups[l.date].totalRev += (Number(l.amt) * Number(l.price));
+                });
+                return Object.values(groups).sort((a,b) => new Date(b.date) - new Date(a.date));
+            }, [retailList]);
+
+            const groupedProdList = useMemo(() => {
+                const groups = {};
+                prodList.forEach(l => {
+                    if (!groups[l.date]) { groups[l.date] = { date: l.date, logs: [], totalL: 0 }; }
+                    groups[l.date].logs.push(l);
+                    groups[l.date].totalL += Number(l.amt);
+                });
+                return Object.values(groups).sort((a,b) => new Date(b.date) - new Date(a.date));
+            }, [prodList]);
+
+            const groupedWholesaleList = useMemo(() => {
+                const groups = {};
+                wholesaleList.forEach(l => {
+                    if (!groups[l.date]) { groups[l.date] = { date: l.date, logs: [], totalL: 0, totalRev: 0 }; }
+                    groups[l.date].logs.push(l);
+                    groups[l.date].totalL += Number(l.qty);
+                    groups[l.date].totalRev += Number(l.total);
+                });
+                return Object.values(groups).sort((a,b) => new Date(b.date) - new Date(a.date));
+            }, [wholesaleList]);
+
+            const groupedExpenses = useMemo(() => {
+                const groups = {};
+                filteredExpenses.forEach(e => {
+                    if (!groups[e.date]) { groups[e.date] = { date: e.date, logs: [], totalAmt: 0 }; }
+                    groups[e.date].logs.push(e);
+                    groups[e.date].totalAmt += Number(e.amt);
+                });
+                return Object.values(groups).sort((a,b) => new Date(b.date) - new Date(a.date));
+            }, [filteredExpenses]);
+
+
+            const customerStats = useMemo(() => {
+                return {
+                    total: customers.length,
+                    active: customers.filter(c => !c.isPaused).length,
+                    paused: customers.filter(c => c.isPaused).length
+                };
+            }, [customers]);
+
+            const expenseStats = useMemo(() => {
+                const now = new Date();
+                const curMonth = now.toISOString().slice(0, 7); 
+                const lastMonthDate = new Date(now.getFullYear(), now.getMonth()-1, 1);
+                const lastMonth = formatDate(lastMonthDate).slice(0, 7);
+
+                const curTotal = expenses.filter(e => e.date.startsWith(curMonth)).reduce((s,e)=>s+Number(e.amt),0);
+                const lastTotal = expenses.filter(e => e.date.startsWith(lastMonth)).reduce((s,e)=>s+Number(e.amt),0);
+                
+                const catMap = {};
+                expenses.filter(e => e.date.startsWith(curMonth)).forEach(e => { catMap[e.cat] = (catMap[e.cat]||0) + Number(e.amt); });
+                const topCat = Object.entries(catMap).sort((a,b)=>b[1]-a[1])[0];
+
+                return { curTotal, lastTotal, topCat: topCat ? `${topCat[0]} (${formatCurrency(topCat[1])})` : 'None' };
+            }, [expenses]);
+            
+            const stats = useMemo(() => {
+                let start = new Date(); let end = new Date();
+                start.setHours(0,0,0,0); end.setHours(0,0,0,0);
+                if (dashboardPeriod === 'yesterday') { start.setDate(end.getDate() - 1); end.setDate(end.getDate() - 1); }
+                else if (dashboardPeriod === 'last7') { start.setDate(end.getDate() - 6); }
+                else if (dashboardPeriod === 'last30') { start.setDate(end.getDate() - 29); }
+                else if (dashboardPeriod === 'custom' && dashboardDate) { 
+                    try { const d = new Date(dashboardDate); if(!isNaN(d)) { start = d; end = d; } } catch(e) {}
+                }
+                
+                const sStr = formatDate(start); const eStr = formatDate(end);
+                const inRange = (d) => d >= sStr && d <= eStr;
+
+                const dProd = productionLogs.filter(l => inRange(l.date));
+                const dMilk = milkLogs.filter(l => inRange(l.date));
+                const dCms = cmsLogs.filter(l => inRange(l.date));
+                const dExp = expenses.filter(l => inRange(l.date));
+
+                const tColl = dProd.reduce((s,l)=>s+(Number(l.amt)||0),0);
+                const tRevRetail = dMilk.reduce((s,l)=>s+((Number(l.amt)||0)*(Number(l.price)||0)),0);
+                const tRevCMS = dCms.reduce((s,l)=>s+(Number(l.total)||0),0);
+                const tRev = tRevRetail + tRevCMS;
+                const tExp = dExp.reduce((s,e)=>s+(Number(e.amt)||0),0);
+                const tSold = dMilk.reduce((s,l)=>s+(Number(l.amt)||0),0) + dCms.reduce((s,l)=>s+(Number(l.qty)||0),0);
+                
+                const activeCust = customers.filter(c => c && !c.isPaused && (!c.startDate || c.startDate <= formatDate(new Date())) && (!c.endDate || c.endDate >= formatDate(new Date())));
+                const dailyVal = activeCust.reduce((acc, c) => acc + ((Number(c.subBuffalo)||0)*(Number(c.priceBuffalo)||0)) + ((Number(c.subCow)||0)*(Number(c.priceCow)||0)), 0);
+                
+                const dailyVaccineCost = livestock.reduce((s, a) => s + (a.vaccinations?.reduce((vs, v) => vs + (v.dailyCost || 0), 0) || 0), 0);
+                const dailyInsCost = livestock.reduce((s, a) => s + ((Number(a.insurance?.premium || 0) / 365) || 0), 0);
+                const dailyFixedCost = Math.round(dailyVaccineCost + dailyInsCost);
+
+                const today = new Date();
+                const currentMonth = today.getMonth();
+                const currentYear = today.getFullYear();
+                const daysPassed = today.getDate(); 
+                const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0).getDate(); 
+
+                const startMonthStr = formatDate(new Date(currentYear, currentMonth, 1));
+                const endMonthStr = formatDate(new Date(currentYear, currentMonth + 1, 0));
+                
+                const mMilk = milkLogs.filter(l => l.date >= startMonthStr && l.date <= endMonthStr);
+                const mCms = cmsLogs.filter(l => l.date >= startMonthStr && l.date <= endMonthStr);
+                const mExp = expenses.filter(l => l.date >= startMonthStr && l.date <= endMonthStr); 
+                
+                const mRevRetail = mMilk.reduce((s,l)=>s+((Number(l.amt)||0)*(Number(l.price)||0)),0);
+                const mRevCMS = mCms.reduce((s,l)=>s+(Number(l.total)||0),0);
+                const mTotalExp = mExp.reduce((s,e)=>s+(Number(e.amt)||0),0);
+                
+                const totalMonthRevenue = mRevRetail + mRevCMS;
+                const totalMonthProfit = totalMonthRevenue - mTotalExp;
+
+                let projectedProfit = 0;
+                if (daysPassed > 0) {
+                    projectedProfit = Math.round((totalMonthProfit / daysPassed) * lastDayOfMonth);
+                }
+
+                const daysInPeriod = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1);
+                const demand = activeCust.reduce((acc, c) => ({ buff: acc.buff + (Number(c.subBuffalo)||0), cow: acc.cow + (Number(c.subCow)||0) }), {buff: 0, cow: 0});
+                
+                const totalDemandBuff = demand.buff * daysInPeriod;
+                const totalDemandCow = demand.cow * daysInPeriod;
+
+                const deliveredBuff = dMilk.filter(l => l.type === 'Buffalo').reduce((s,l) => s + Number(l.amt), 0);
+                const deliveredCow = dMilk.filter(l => l.type === 'Cow').reduce((s,l) => s + Number(l.amt), 0);
+
+                const retailVol = dMilk.reduce((s,l)=>s+Number(l.amt),0);
+                const wholesaleVol = dCms.reduce((s,l)=>s+Number(l.qty),0);
+                
+                const netProfit = tRev - tExp;
+                const roiVal = tExp > 0 ? ((netProfit / tExp) * 100).toFixed(1) : 0;
+
+                return {
+                    totalAnimals: livestock.length,
+                    aiReady: livestock.filter(a => a.status !== 'Pregnant' && a.lastCalving && (new Date() - new Date(a.lastCalving))/86400000 > 60).length,
+                    activeCount: activeCust.length, totalReg: customers.length, custServed: new Set(dMilk.map(l=>l.customer)).size,
+                    totalCollected: tColl, totalSold: tSold, milkBalance: tColl - tSold,
+                    buffCollected: dProd.filter(l=>l.type==='Buffalo').reduce((s,l)=>s+Number(l.amt),0),
+                    cowCollected: dProd.filter(l=>l.type==='Cow').reduce((s,l)=>s+Number(l.amt),0),
+                    tRev, tExp, netProfit, roi: roiVal + '%',
+                    avgSell: tSold > 0 ? (tRev/tSold).toFixed(1) : 0, avgCost: tColl > 0 ? (tExp/tColl).toFixed(1) : 0,
+                    dailyVal, demandLtr: demand,
+                    deliveredBuff, deliveredCow,
+                    totalDemandBuff, totalDemandCow,
+                    tRevRetail, avgRetail: retailVol > 0 ? (tRevRetail/retailVol).toFixed(1) : 0,
+                    tRevCMS, avgWholesale: wholesaleVol > 0 ? (tRevCMS/wholesaleVol).toFixed(1) : 0,
+                    dailyFixedCost,
+                    projectedProfit
+                };
+            }, [productionLogs, milkLogs, cmsLogs, expenses, customers, livestock, dashboardPeriod, dashboardDate]);
+
+
+            const healthSchedule = useMemo(() => {
+                const schedule = [];
+                (livestock || []).forEach(a => {
+                    (a.vaccinations||[]).forEach(v => {
+                        if(v.nextDue && new Date(v.nextDue) >= new Date()) {
+                            schedule.push({ 
+                                animalName: a.name, 
+                                animalType: a.type, 
+                                vaccineName: v.name, 
+                                days: Math.ceil((new Date(v.nextDue)-new Date())/86400000), 
+                                date: v.nextDue, 
+                                animal: a 
+                            });
+                        }
+                    });
+                });
+                return schedule.sort((a,b) => a.days - b.days).slice(0, 5);
+            }, [livestock]);
+
+            const insuranceSchedule = useMemo(() => livestock
+                .filter(a => a.insurance?.expiry && new Date(a.insurance.expiry) >= new Date())
+                .map(a => ({ name: a.name, type: a.type, days: Math.ceil((new Date(a.insurance.expiry)-new Date())/86400000), ...a.insurance }))
+                .sort((a,b) => a.days - b.days).slice(0, 5)
+            , [livestock]);
+
+            const monthlyReportData = useMemo(() => {
+                if (!reportMonth) return [];
+                const logs = milkLogs.filter(l => l && l.date && l.date.startsWith(reportMonth));
+                const custMap = {};
+                logs.forEach(l => {
+                    if (!l.customer) return;
+                    if (!custMap[l.customer]) custMap[l.customer] = { name: l.customer, liters: 0, total: 0, id: customers.find(c=>c.name===l.customer)?.id || l.customer };
+                    custMap[l.customer].liters += Number(l.amt);
+                    custMap[l.customer].total += (Number(l.amt) * Number(l.price));
+                });
+                return Object.values(custMap);
+            }, [milkLogs, reportMonth, customers]);
+
+            // --- VIEW HELPERS ---
+            const downloadCSV = (data) => {
+                if(!data || !data.length) return alert("No data");
+                const cleanData = data.map(({firebaseId, ...rest}) => rest);
+                const h = Object.keys(cleanData[0]).join(','); 
+                const r = cleanData.map(o=>Object.values(o).map(v=>`"${v}"`).join(','));
+                const b = new Blob([[h,...r].join('\n')],{type:'text/csv'}); 
+                const u = URL.createObjectURL(b);
+                const a = document.createElement('a'); a.href=u; a.download='data.csv'; a.click();
+            };
+
+            const setCalendarReminder = (title, date, details = "") => {
+                const d = new Date(date);
+                const ds = d.toISOString().replace(/-|:|\.\d\d\d/g,"").slice(0,8);
+                window.open(`https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${ds}/${ds}&details=${encodeURIComponent(details)}`, '_blank');
+            };
+
+            const shareOnWhatsApp = () => {
+                if (!billCust.name || billItems.length === 0) return alert("Select customer and items first.");
+                let phone = (billCust.phone || '').replace(/\D/g, '');
+                if (phone.length === 10) phone = '91' + phone;
+                const total = billItems.reduce((s,i) => s + i.total, 0);
+                
+                let msg = `*Gopala Dairy Farms*\nBill for: ${billCust.name}\nDate: ${new Date().toLocaleDateString()}\n\n`;
+                billItems.forEach(i => { msg += `${i.item} x${i.qty} = ₹${i.total}\n`; });
+                msg += `\n*Total Payable: ₹${total}*\n`;
+                
+                if (settings?.upi) {
+                    msg += `\nPay via UPI: ${settings.upi}\n`;
+                    msg += `Link: upi://pay?pa=${settings.upi}&pn=GopalaDairy&am=${total}&cu=INR\n`;
+                }
+                msg += `\nThank you! 🐄`;
+                
+                window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+            };
+            
+            const generateAndShareImage = (customerName, amount, phone, liters) => {
+                const qrUrl = generateUpiString(settings.upi, customerName, Math.round(amount));
+                const template = document.getElementById('hidden-bill-template');
+                template.innerHTML = `
+                    <div style="font-family: monospace; text-align: center; border: 1px solid #000; padding: 20px; width: 300px; background: white;">
+                        <h2 style="margin:0; font-size:18px;">GOPALA DAIRY FARMS</h2>
+                        <p style="margin:5px 0 10px; font-size:12px;">${new Date().toLocaleDateString()}</p>
+                        <hr style="border-top:1px dashed #000; margin:10px 0;">
+                        <div style="text-align:left; font-size:14px; margin-bottom:10px;">
+                            <div><b>Customer:</b> ${customerName}</div>
+                            <div><b>Phone:</b> ${phone || '-'}</div>
+                        </div>
+                        <hr style="border-top:1px dashed #000; margin:10px 0;">
+                        <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
+                            <span>Milk (${liters.toFixed(1)} L)</span>
+                            <span>₹${amount}</span>
+                        </div>
+                        <hr style="border-top:1px dashed #000; margin:10px 0;">
+                        <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:bold;">
+                            <span>TOTAL</span>
+                            <span>₹${Math.round(amount)}</span>
+                        </div>
+                        ${settings.upi ? `<div style="margin-top:20px;"><img src="${qrUrl}" width="120" height="120"/><div style="font-size:10px; margin-top:5px;">Scan to Pay</div></div>` : ''}
+                        <p style="margin-top:20px; font-size:12px;">गोपाला का वादा, शुद्धता सबसे ज्यादा</p>
+                    </div>
+                `;
+                html2canvas(template).then(canvas => {
+                    canvas.toBlob(blob => {
+                        const file = new File([blob], `Bill_${customerName}.png`, { type: 'image/png' });
+                        if (navigator.share) {
+                            navigator.share({ files: [file], title: 'Bill', text: `Bill for ${customerName}` }).catch(console.error);
+                        } else {
+                            const link = document.createElement('a'); link.download = `Bill_${customerName}.png`; link.href = canvas.toDataURL(); link.click();
+                        }
+                    });
+                });
+            };
+            
+            const shareReceiptImage = () => {
+                const element = document.querySelector('.receipt-paper'); 
+                if (!element) return;
+                html2canvas(element, { scale: 2 }).then(canvas => {
+                    canvas.toBlob(blob => {
+                        const file = new File([blob], `Receipt.png`, { type: 'image/png' });
+                        if (navigator.share) {
+                            navigator.share({ files: [file], title: 'Gopala Receipt', text: 'Here is your receipt' }).catch(console.error);
+                        } else {
+                            const link = document.createElement('a'); link.download = `Receipt.png`; link.href = canvas.toDataURL(); link.click();
+                        }
+                    });
+                });
+            };
+
+            const openWhatsAppForMonthly = (r, phone) => {
+                 let msg = `*Gopala Dairy Farms*\nMonth: ${reportMonth}\n\n*Customer:* ${r.name}\n*Total Milk:* ${r.liters.toFixed(1)} L\n*Total Amount:* ₹${Math.round(r.total)}\n`;
+                 if(settings.upi) msg += `\nPay via UPI: ${settings.upi}\nLink: upi://pay?pa=${settings.upi}&pn=GopalaDairy&am=${Math.round(r.total)}&cu=INR\n`;
+                 msg += `\nThank you!`;
+                 window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+            };
+
+            const toggleReportCust = (id) => setReportSelectedCustIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+            const selectAllNonZero = () => { const ids = monthlyReportData.filter(d => d.total > 0).map(d => d.id); setReportSelectedCustIds(ids); };
+            const removeBillItem = (id) => { setBillItems(prev => prev.filter(item => item.id !== id)); };
+
+            const openModal = (type, data = null) => {
+                let init = data ? JSON.parse(JSON.stringify(data)) : {};
+                if(!data) {
+                    init = { 
+                        date: todayStr, shift: 'Morning', type: 'Buffalo', amt: '', price: '', animal: '', notes: '', 
+                        startDate: todayStr, endDate: '', customer: '', address: '',
+                        vaccineName: '', vaccineDate: todayStr, vaccineRepeat: '30', vaccineCost: '', medicineName: '',
+                        policyNo: '', provider: '', policyExp: '', premium: '', policyStart: '',
+                        inseminationDate: '', pregnancyDate: '', lastCalving: '', status: 'Milking',
+                        fat: '', snf: '',
+                        cat: 'Feed', center: DAIRIES[0]
+                    };
+                }
+                // Ensure firebaseId is preserved
+                if(data && data.firebaseId) init.firebaseId = data.firebaseId;
+
+                if(type === 'animal' && !init.vaccinations) init.vaccinations = [];
+                if(type === 'animal' && data?.insurance) {
+                    init.policyNo = data.insurance.policyNo; 
+                    init.provider = data.insurance.provider; // Use 'provider' consistently
+                    init.premium = data.insurance.premium; 
+                    init.policyExp = data.insurance.expiry;
+                    init.policyStart = data.insurance.start;
+                }
+                setFormData(init);
+                if(type === 'milk') { setIsCustomerSale(false); setSelectedCustIds([]); }
+                if(type === 'animal') setAnimalTab('profile'); 
+                setModal(type);
+            };
+
+            const openExpenseModal = (data) => openModal('expense', data);
+            
+            const handleLogClick = () => {
+                if(milkSubTab === 'production') openModal('production');
+                else if(milkSubTab === 'retail') openModal('milk');
+                else openModal('cms');
+            };
+
+            const toggleCust = (id) => setSelectedCustIds(p => p.includes(id) ? p.filter(x=>x!==id) : [...p,id]);
+            const toggleAllCust = () => setSelectedCustIds(selectedCustIds.length===customers.length ? [] : customers.map(c=>c.id));
+
+            const handlePosCustChange = (e) => {
+                const val = e.target.value; setBillCust(prev=>({...prev, name: val}));
+                const c = customers.find(x => x.name.toLowerCase() === val.toLowerCase());
+                if (c) {
+                    setBillCust({name: c.name, phone: c.phone});
+                    const items = [];
+                    if(Number(c.subBuffalo) > 0) items.push({id: Date.now(), item: 'Buffalo Milk', qty: Number(c.subBuffalo), rate: Number(c.priceBuffalo), total: c.subBuffalo*c.priceBuffalo});
+                    if(Number(c.subCow) > 0) items.push({id: Date.now()+1, item: 'Cow Milk', qty: Number(c.subCow), rate: Number(c.priceCow), total: c.subCow*c.priceCow});
+                    setBillItems(items);
+                }
+            };
+            
+            const getModalTitle = () => {
+                if (modal === 'production') return '+ Log Production';
+                if (modal === 'milk') return isCustomerSale ? 'Delivery Log' : 'Retail Sales';
+                if (modal === 'cms') return 'Wholesale Log';
+                if (modal === 'animal') return 'Herd Details';
+                if (modal === 'customer') return 'Customer Profile';
+                if (modal === 'expense') return 'Add Expense';
+                return 'Details';
+            };
+
+            // --- UI RENDER ---
+            return (
+                <div className="w-full max-w-md md:max-w-2xl lg:max-w-3xl mx-auto bg-white min-h-screen shadow-2xl relative">
+                    <div className="bg-white p-4 sticky top-0 z-30 shadow flex justify-between items-center">
+                        <div className="flex items-center gap-2 text-blue-700 font-bold text-xl"><Icon name="Milk"/> Gopala Cloud</div>
+                        <button onClick={()=>setDataMenu(true)} className="text-slate-400"><Icon name="Settings"/></button>
+                    </div>
+
+                    {tab === 'dashboard' && <div className="p-4 space-y-4 animate-in fade-in">
+                        <Card className="p-2 flex gap-2">
+                            <select className="bg-white font-bold text-sm flex-1 outline-none" value={dashboardPeriod} onChange={e=>setDashboardPeriod(e.target.value)}>
+                                <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last7">Last 7 Days</option><option value="last30">Last 30 Days</option><option value="custom">Custom</option>
+                            </select>
+                            {dashboardPeriod==='custom' && <input type="date" value={dashboardDate} onChange={e=>setDashboardDate(e.target.value)} className="text-xs border-b"/>}
+                        </Card>
+                        <Section title="Herd & Customers">
+                            <Stat label="Total Animals" val={stats.totalAnimals} icon="LayoutList" onClick={()=>setTab('herd')} />
+                            <Stat label="AI Ready" val={stats.aiReady} icon="CalendarClock" color="purple" onClick={()=>setTab('herd')} />
+                            <Stat label="Active Customers" val={stats.activeCount} subtext={`Value: ${formatCurrency(stats.dailyVal)}`} icon="Users" color="indigo" onClick={()=>setTab('customers')} />
+                            <Stat label="Total Registered" val={stats.totalReg} icon="UserPlus" color="slate" onClick={()=>setTab('customers')} />
+                            <Stat label="Customers Served" val={stats.custServed} icon="UserCheck" color="blue" onClick={()=>setTab('customers')} />
+                        </Section>
+                        <Section title="Milk Production">
+                            <Stat label="Total Collection" val={formatLiters(stats.totalCollected)} icon="Milk" color="blue" onClick={()=>setTab('milk')} />
+                            <Stat label="Total Sold" val={formatLiters(stats.totalSold)} icon="Droplet" color="cyan" onClick={()=>setTab('milk')} />
+                            <Stat label="Consumed/Left" val={formatLiters(stats.milkBalance)} icon="Activity" color={stats.milkBalance < 0 ? 'red' : 'green'} onClick={()=>setTab('milk')} />
+                            <Stat label="Buffalo" val={formatLiters(stats.buffCollected)} icon="Milk" color="blue" />
+                            <Stat label="Cow" val={formatLiters(stats.cowCollected)} icon="Milk" color="orange" />
+                        </Section>
+                        <Section title="Sales Overview">
+                            <Stat label="Retail Sales" val={formatCurrency(stats.tRevRetail)} subtext={`Avg: ₹${stats.avgRetail}/L`} icon="Store" color="emerald" onClick={()=>setTab('milk')} />
+                            <Stat label="Wholesale Sales" val={formatCurrency(stats.tRevCMS)} subtext={`Avg: ₹${stats.avgWholesale}/L`} icon="Truck" color="teal" onClick={()=>setTab('milk')} />
+                        </Section>
+                        <Section title="Financial Analysis">
+                            <Stat label="Total Revenue" val={formatCurrency(stats.tRev)} icon="IndianRupee" color="green" onClick={()=>setTab('finances')} />
+                            <Stat label="Net Profit" val={formatCurrency(stats.netProfit)} icon="Wallet" color={stats.netProfit>=0?'green':'red'} onClick={()=>setTab('finances')} />
+                            
+                            <Stat label="Avg Price / L" val={`₹${stats.avgSell}`} icon="Tag" color="teal" />
+                            <Stat label="Avg Cost / L" val={`₹${stats.avgCost}`} icon="Activity" color="orange" />
+                            
+                            <div className="card flex flex-col justify-center items-center py-4 bg-emerald-50 border border-emerald-200 col-span-1">
+                                <div className="text-emerald-600 mb-1"><Icon name="TrendingUp" size={20}/></div>
+                                <p className="text-[10px] text-emerald-800 font-bold uppercase tracking-wide text-center">Projected Net Profit</p>
+                                <p className="text-lg font-bold text-emerald-900">{formatCurrency(stats.projectedProfit)}</p>
+                            </div>
+                            
+                            <div className="card flex flex-col justify-center items-center py-4 col-span-1">
+                                <div className="text-purple-600 mb-1"><Icon name="Percent" size={20}/></div>
+                                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wide">ROI</p>
+                                <p className="text-lg font-bold text-slate-800">{stats.roi}</p>
+                            </div>
+                        </Section>
+                        
+                        <div className="card p-4 bg-slate-50 border-slate-200">
+                             <h3 className="font-bold text-slate-800 text-sm mb-2 text-center flex items-center justify-center gap-2"><Icon name="Target" size={14}/> RETAIL DELIVERED (Selected Period)</h3>
+                             <div className="flex justify-around text-center items-center">
+                                <div>
+                                    <p className="text-xs text-blue-600 font-bold uppercase">Buffalo</p>
+                                    <p className="font-bold text-lg text-slate-800">
+                                        {(stats.deliveredBuff||0).toFixed(1)} <span className="text-sm font-normal text-slate-400">/ {stats.totalDemandBuff.toFixed(1)} L</span>
+                                    </p>
+                                    <p className={`text-[10px] font-bold ${stats.totalDemandBuff - stats.deliveredBuff > 0 ? 'text-red-500' : 'text-green-600'}`}>
+                                        Gap: {(stats.totalDemandBuff - stats.deliveredBuff).toFixed(1)} L
+                                    </p>
+                                </div>
+                                <div className="h-8 w-px bg-slate-300"></div>
+                                <div>
+                                    <p className="text-xs text-blue-600 font-bold uppercase">Cow</p>
+                                    <p className="font-bold text-lg text-slate-800">
+                                        {(stats.deliveredCow||0).toFixed(1)} <span className="text-sm font-normal text-slate-400">/ {stats.totalDemandCow.toFixed(1)} L</span>
+                                    </p>
+                                    <p className={`text-[10px] font-bold ${stats.totalDemandCow - stats.deliveredCow > 0 ? 'text-red-500' : 'text-green-600'}`}>
+                                        Gap: {(stats.totalDemandCow - stats.deliveredCow).toFixed(1)} L
+                                    </p>
+                                </div>
+                             </div>
+                        </div>
+
+                        <Section title="Upcoming Alerts">
+                            <div className="col-span-2">
+                                <h4 className="text-[10px] font-bold text-red-600 mb-2">VACCINATION SCHEDULE</h4>
+                                <div className="overflow-x-auto mb-4">
+                                    <table className="w-full text-xs text-left">
+                                        <thead><tr className="border-b text-slate-500"><th>Herd</th><th>Type</th><th>Vaccine</th><th>Due In</th><th>Action</th></tr></thead>
+                                        <tbody>
+                                            {healthSchedule.length > 0 ? healthSchedule.map((s,i)=>(
+                                                <tr key={i} className="border-b last:border-0 h-8">
+                                                    <td className="font-bold">{s.animalName}</td>
+                                                    <td>{s.animalType}</td>
+                                                    <td>{s.vaccineName}</td>
+                                                    <td className={s.days<7?'text-red-600 font-bold':''}>{s.days}d</td>
+                                                    <td><button onClick={()=>setCalendarReminder(`Vaccination: ${s.vaccineName}`, s.date, s.animal, 'health')} className="text-red-600"><Icon name="Bell" size={14}/></button></td>
+                                                </tr>
+                                            )) : <tr><td colSpan="5" className="text-center text-slate-400 py-2">No health alerts</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                
+                                <h4 className="text-[10px] font-bold text-yellow-600 mb-2 border-t pt-2">INSURANCE RENEWALS</h4>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-xs text-left">
+                                        <thead><tr className="border-b text-slate-500"><th>Herd</th><th>Type</th><th>Expires In</th><th>Action</th></tr></thead>
+                                        <tbody>
+                                            {insuranceSchedule.length > 0 ? insuranceSchedule.map((s,i)=>(
+                                                <tr key={i} className="border-b last:border-0 h-8">
+                                                    <td className="font-bold">{s.name}</td>
+                                                    <td>{s.type}</td>
+                                                    <td className={s.days<30?'text-red-600 font-bold':''}>{s.days}d</td>
+                                                    <td><button onClick={()=>setCalendarReminder(`Renew Insurance: ${s.name}`, s.expiry)} className="text-yellow-700"><Icon name="Bell" size={14}/></button></td>
+                                                </tr>
+                                            )) : <tr><td colSpan="4" className="text-center text-slate-400 py-2">No insurance alerts</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </Section>
+                    </div>}
+                    {tab === 'herd' && <div className="p-4 space-y-3">
+                        <div className="flex gap-2"><button onClick={()=>openModal('animal')} className="btn btn-primary flex-1">+ Add Animal</button></div>
+                        <input className="w-full border p-2 rounded" placeholder="Search Tag or Name..." onChange={e=>setSearchTerm(e.target.value)}/>
+                        {herdList.map(a => {
+                            let calvingDate = '';
+                            let dryDate = '';
+                            if (a.inseminationDate) {
+                                const gestationDays = a.type === 'Buffalo' ? 310 : 283;
+                                calvingDate = addDays(a.inseminationDate, gestationDays);
+                                dryDate = addDays(calvingDate, -60);
+                            }
+
+                            return (
+                            <div key={a.firebaseId || a.id} className="card border-l-4 border-blue-500">
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <div className="font-bold text-base">{a.name} <span className="text-slate-500 font-normal">({a.tag})</span></div>
+                                        <div className="text-xs text-slate-500 mt-1">{a.type} • {a.status} • {a.breed}</div>
+                                        {a.insurance?.policyNo && <div className="text-[10px] text-blue-600 mt-1 bg-blue-50 inline-block px-1 rounded border border-blue-100">Ins: {a.insurance.policyNo}</div>}
+                                        {a.vaccinations?.length > 0 && <div className="text-[10px] text-green-600 mt-1">Vax: {a.vaccinations.map(v=>v.name).join(', ')}</div>}
+                                        
+                                        {calvingDate && (
+                                            <div className="mt-2 pt-2 border-t flex gap-3">
+                                                <div className="bg-purple-50 text-purple-700 text-[10px] px-2 py-1 rounded border border-purple-100">
+                                                    <b>Due Date:</b> {calvingDate}
+                                                </div>
+                                                <div className="bg-orange-50 text-orange-700 text-[10px] px-2 py-1 rounded border border-orange-100">
+                                                    <b>Dry Date:</b> {dryDate}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <button onClick={()=>openModal('animal', a)} className="text-blue-500 p-2 bg-blue-50 rounded-full"><Icon name="Edit2" size={16}/></button>
+                                        <button onClick={()=>{setDeleteConfig({type:'livestock', firebaseId:a.firebaseId});}} className="text-red-400 p-2 bg-red-50 rounded-full"><Icon name="Trash2" size={16}/></button>
+                                    </div>
+                                </div>
+                            </div>
+                        )})}
+                    </div>}
+
+                    {tab === 'customers' && <div className="p-4 space-y-3">
+                        <div className="grid grid-cols-3 gap-2 mb-2">
+                            <MiniStat label="Total" val={customerStats.total} />
+                            <MiniStat label="Active" val={customerStats.active} color="green" />
+                            <MiniStat label="Paused" val={customerStats.paused} color="orange" />
+                        </div>
+                        <div className="flex gap-2"><button onClick={()=>openModal('customer')} className="btn btn-primary flex-1">+ Add Customer</button></div>
+                        
+                        <div className="relative">
+                            <input className="pl-9 border p-2 rounded w-full" placeholder="Search by name or phone..." value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/>
+                            <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"><Icon name="Search" size={16}/></div>
+                        </div>
+
+                        {filteredCustomers.map(c => (
+                            <div key={c.firebaseId || c.id} className={`card p-3 border-l-4 ${c.isPaused?'border-gray-300 bg-gray-50':'border-blue-500'}`}>
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-bold text-slate-800">{c.name}</span>
+                                            {c.isPaused && <span className="text-[9px] bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded font-bold tracking-wide">PAUSED</span>}
+                                        </div>
+                                        <div className="text-xs text-slate-500 mt-0.5">{c.phone}</div>
+                                    </div>
+                                    <div className="text-right flex gap-1">
+                                        {c.subBuffalo > 0 && <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-1 rounded">B: {c.subBuffalo}L</span>}
+                                        {c.subCow > 0 && <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-2 py-1 rounded">C: {c.subCow}L</span>}
+                                    </div>
+                                </div>
+                                
+                                <div className="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
+                                    <div className="text-[10px] truncate max-w-[150px]">
+                                        {c.address ? (
+                                            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-500 hover:underline">
+                                                <Icon name="MapPin" size={10}/> {c.address}
+                                            </a>
+                                        ) : (
+                                            <span className="text-slate-400 flex items-center gap-1"><Icon name="MapPin" size={10}/> No Address</span>
+                                        )}
+                                    </div>
+                                    <div className="flex gap-3">
+                                        <button onClick={()=>openModal('customer',c)} className="text-blue-600 hover:bg-blue-50 p-1 rounded"><Icon name="Edit2" size={16}/></button>
+                                        <button onClick={()=>{setDeleteConfig({type:'customers', firebaseId:c.firebaseId});}} className="text-red-400 hover:bg-red-50 p-1 rounded"><Icon name="Trash2" size={16}/></button>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>}
+
+                    {tab === 'milk' && <div className="p-4 space-y-3">
+                        {(() => {
+                            let displayLiters = 0; let displayVal = 0; let valLabel = 'Revenue';
+                            if (milkSubTab === 'production') {
+                                displayLiters = prodList.reduce((s, l) => s + (Number(l.amt) || 0), 0);
+                                displayVal = prodList.length; valLabel = 'Count';
+                            } else if (milkSubTab === 'retail') {
+                                displayLiters = retailList.reduce((s, l) => s + (Number(l.amt) || 0), 0);
+                                displayVal = retailList.reduce((s, l) => s + ((Number(l.amt) || 0) * (Number(l.price) || 0)), 0);
+                            } else if (milkSubTab === 'wholesale') {
+                                displayLiters = wholesaleList.reduce((s, l) => s + (Number(l.qty) || 0), 0);
+                                displayVal = wholesaleList.reduce((s, l) => s + (Number(l.total) || 0), 0);
+                            }
+                            return (
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <MiniStat label="Total Liters" val={formatLiters(displayLiters)} />
+                                    <MiniStat label={valLabel} val={valLabel === 'Count' ? displayVal : formatCurrency(displayVal)} color={valLabel === 'Count' ? 'blue' : 'green'}/>
+                                </div>
+                            );
+                        })()}
+
+                        <button onClick={handleLogClick} className="btn btn-primary mb-2">
+                            {milkSubTab === 'production' ? '+ Log Production' : milkSubTab === 'retail' ? '+ Log Retail' : '+ Wholesale Log'}
+                        </button>
+                        <div className="flex gap-1 mb-2">
+                            <button onClick={()=>setMilkSubTab('production')} className={`flex-1 btn ${milkSubTab==='production'?'btn-primary':'btn-secondary'}`}>Prod.</button>
+                            <button onClick={()=>setMilkSubTab('retail')} className={`flex-1 btn ${milkSubTab==='retail'?'btn-primary':'btn-secondary'}`}>Retail</button>
+                            <button onClick={()=>setMilkSubTab('wholesale')} className={`flex-1 btn ${milkSubTab==='wholesale'?'btn-primary':'btn-secondary'}`}>Wholesale</button>
+                        </div>
+                        
+                        <div className="flex gap-2 items-center mb-2">
+                            <div className="relative flex-1">
+                                <input className="pl-8 py-2 text-xs border rounded w-full" placeholder={milkSubTab==='production'?'Search animal...':milkSubTab==='retail'?'Search customer...':'Search dairy...'} value={milkSearch} onChange={e=>setMilkSearch(e.target.value)}/>
+                                <div className="absolute left-2 top-1/2 transform -translate-y-1/2 text-slate-400"><Icon name="Search" size={14}/></div>
+                            </div>
+                        </div>
+
+                        <div className="card p-2 flex gap-2 items-center text-xs mb-2">
+                            <span className="font-bold">Filter:</span>
+                            <input type="date" className="border rounded px-1" value={milkFilterStart} onChange={e=>setMilkFilterStart(e.target.value)}/>
+                            <span>-</span>
+                            <input type="date" className="border rounded px-1" value={milkFilterEnd} onChange={e=>setMilkFilterEnd(e.target.value)}/>
+                            <button onClick={()=>downloadCSV(milkSubTab==='production'?prodList:(milkSubTab==='retail'?retailList:wholesaleList))} className="bg-green-600 text-white px-2 py-1 rounded ml-auto">CSV</button>
+                        </div>
+
+                        {/* PRODUCTION VIEW */}
+                        {milkSubTab==='production' && groupedProdList.map(group => {
+                            const dm = getDayMonth(group.date);
+                            const isOpen = prodExpanded[group.date];
+                            return (
+                                <div key={group.date} className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-3 shadow-sm">
+                                    <div onClick={() => toggleExpanded(setProdExpanded, group.date)} className="bg-slate-50 p-3 flex justify-between items-center cursor-pointer active:bg-slate-100">
+                                        <div className="flex items-center gap-3">
+                                            <div className={`p-2 rounded-lg text-center min-w-[45px] border ${isOpen ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+                                                <div className="text-[9px] uppercase font-bold tracking-wider">{dm.month}</div>
+                                                <div className="text-base font-bold leading-none">{dm.day}</div>
+                                            </div>
+                                            <div>
+                                                <div className="font-bold text-sm text-slate-800">Production</div>
+                                                <div className="text-xs text-slate-500">{group.logs.length} Entries</div>
+                                            </div>
+                                        </div>
+                                        <div className="text-right flex items-center gap-2">
+                                            <div className="font-bold text-blue-600 text-sm">{formatLiters(group.totalL)}</div>
+                                            <Icon name={isOpen ? "ChevronUp" : "ChevronDown"} size={16} className="text-slate-400"/>
+                                        </div>
+                                    </div>
+                                    {isOpen && (
+                                        <div className="divide-y divide-slate-100">
+                                            {group.logs.map(l => (
+                                                <div key={l.firebaseId || l.id} className="p-3 flex justify-between items-center hover:bg-slate-50 transition-colors">
+                                                    <div>
+                                                        <div className="font-bold text-sm text-slate-700">{l.animal || 'Bulk'}</div>
+                                                        <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wide mt-0.5">{l.type} • {l.shift}</div>
+                                                    </div>
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="font-bold text-slate-800 text-sm">{l.amt} L</div>
+                                                        <div className="flex flex-col gap-1">
+                                                            <button onClick={(e)=>{e.stopPropagation(); openModal('production',l)}} className="text-blue-400 hover:text-blue-600"><Icon name="Edit2" size={14}/></button>
+                                                            <button onClick={(e)=>{e.stopPropagation(); setDeleteConfig({type:'production',firebaseId:l.firebaseId});}} className="text-red-300 hover:text-red-500"><Icon name="Trash2" size={14}/></button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                        
+                        {/* RETAIL VIEW */}
+                        {milkSubTab==='retail' && groupedRetailList.map(group => {
+                            const dm = getDayMonth(group.date);
+                            const isOpen = retailExpanded[group.date];
+                            return (
+                                <div key={group.date} className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-3 shadow-sm">
+                                    <div onClick={() => toggleExpanded(setRetailExpanded, group.date)} className="bg-slate-50 p-3 flex justify-between items-center cursor-pointer active:bg-slate-100">
+                                        <div className="flex items-center gap-3">
+                                            <div className={`p-2 rounded-lg text-center min-w-[45px] border ${isOpen ? 'bg-green-600 text-white border-green-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+                                                <div className="text-[9px] uppercase font-bold tracking-wider">{dm.month}</div>
+                                                <div className="text-base font-bold leading-none">{dm.day}</div>
+                                            </div>
+                                            <div>
+                                                <div className="font-bold text-sm text-slate-800">Retail Sales</div>
+                                                <div className="text-xs text-slate-500">{formatLiters(group.totalL)} Total</div>
+                                            </div>
+                                        </div>
+                                        <div className="text-right flex items-center gap-2">
+                                            <div className="font-bold text-green-600 text-sm">{formatCurrency(group.totalRev)}</div>
+                                            <Icon name={isOpen ? "ChevronUp" : "ChevronDown"} size={16} className="text-slate-400"/>
+                                        </div>
+                                    </div>
+                                    {isOpen && (
+                                        <div className="divide-y divide-slate-100">
+                                            {group.logs.map(l => (
+                                                <div key={l.firebaseId || l.id} className="p-3 flex justify-between items-center hover:bg-slate-50 transition-colors">
+                                                    <div>
+                                                        <div className="font-bold text-sm text-slate-700">{l.customer || 'Walk-in'}</div>
+                                                        <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wide mt-0.5">{l.shift} • {l.type}</div>
+                                                    </div>
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="text-right">
+                                                            <div className="font-bold text-slate-800 text-sm">{l.amt} L</div>
+                                                            <div className="text-xs text-green-600">{formatCurrency(l.amt * l.price)}</div>
+                                                        </div>
+                                                        <div className="flex flex-col gap-1">
+                                                            <button onClick={(e)=>{e.stopPropagation(); openModal('milk',l)}} className="text-blue-400 hover:text-blue-600"><Icon name="Edit2" size={14}/></button>
+                                                            <button onClick={(e)=>{e.stopPropagation(); setDeleteConfig({type:'milk',firebaseId:l.firebaseId});}} className="text-red-300 hover:text-red-500"><Icon name="Trash2" size={14}/></button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                        
+                        {/* WHOLESALE VIEW */}
+                        {milkSubTab==='wholesale' && groupedWholesaleList.map(group => {
+                            const dm = getDayMonth(group.date);
+                            const isOpen = wholesaleExpanded[group.date];
+                            return (
+                                <div key={group.date} className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-3 shadow-sm">
+                                    <div onClick={() => toggleExpanded(setWholesaleExpanded, group.date)} className="bg-slate-50 p-3 flex justify-between items-center cursor-pointer active:bg-slate-100">
+                                        <div className="flex items-center gap-3">
+                                            <div className={`p-2 rounded-lg text-center min-w-[45px] border ${isOpen ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+                                                <div className="text-[9px] uppercase font-bold tracking-wider">{dm.month}</div>
+                                                <div className="text-base font-bold leading-none">{dm.day}</div>
+                                            </div>
+                                            <div>
+                                                <div className="font-bold text-sm text-slate-800">Wholesale</div>
+                                                <div className="text-xs text-slate-500">{formatLiters(group.totalL)} Total</div>
+                                            </div>
+                                        </div>
+                                        <div className="text-right flex items-center gap-2">
+                                            <div className="font-bold text-purple-600 text-sm">{formatCurrency(group.totalRev)}</div>
+                                            <Icon name={isOpen ? "ChevronUp" : "ChevronDown"} size={16} className="text-slate-400"/>
+                                        </div>
+                                    </div>
+                                    {isOpen && (
+                                        <div className="divide-y divide-slate-100">
+                                            {group.logs.map(c => (
+                                                <div key={c.firebaseId || c.id} className="p-3 flex justify-between items-center hover:bg-slate-50 transition-colors">
+                                                    <div>
+                                                        <div className="font-bold text-sm text-slate-700">{c.center}</div>
+                                                        <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wide mt-0.5">{c.type} • {c.qty} L</div>
+                                                    </div>
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="font-bold text-purple-600 text-sm">₹{c.total}</div>
+                                                        <div className="flex flex-col gap-1">
+                                                            <button onClick={(e)=>{e.stopPropagation(); openModal('cms',c)}} className="text-blue-400 hover:text-blue-600"><Icon name="Edit2" size={14}/></button>
+                                                            <button onClick={(e)=>{e.stopPropagation(); setDeleteConfig({type:'cms',firebaseId:c.firebaseId});}} className="text-red-300 hover:text-red-500"><Icon name="Trash2" size={14}/></button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>}
+
+                    {tab === 'finances' && <div className="p-4 space-y-3">
+                        <div className="grid grid-cols-3 gap-2 mb-2">
+                            <MiniStat label="This Month" val={formatCurrency(expenseStats.curTotal)} color="red" />
+                            <MiniStat label="Last Month" val={formatCurrency(expenseStats.lastTotal)} />
+                            <MiniStat label="Top Category" val={expenseStats.topCat} color="orange"/>
+                        </div>
+
+                        <button onClick={()=>openExpenseModal()} className="btn btn-primary w-auto inline-flex px-4">+ Add Expense</button>
+                        
+                        <div className="relative">
+                            <input className="pl-9 border p-2 rounded w-full" placeholder="Search expense category or notes..." value={expenseSearch} onChange={e=>setExpenseSearch(e.target.value)}/>
+                            <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"><Icon name="Search" size={16}/></div>
+                        </div>
+
+                        {groupedExpenses.map(group => {
+                            const dm = getDayMonth(group.date);
+                            const isOpen = expenseExpanded[group.date];
+                            return (
+                                <div key={group.date} className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-3 shadow-sm">
+                                    <div onClick={() => toggleExpanded(setExpenseExpanded, group.date)} className="bg-slate-50 p-3 flex justify-between items-center cursor-pointer active:bg-slate-100">
+                                        <div className="flex items-center gap-3">
+                                            <div className={`p-2 rounded-lg text-center min-w-[45px] border ${isOpen ? 'bg-red-600 text-white border-red-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+                                                <div className="text-[9px] uppercase font-bold tracking-wider">{dm.month}</div>
+                                                <div className="text-base font-bold leading-none">{dm.day}</div>
+                                            </div>
+                                            <div>
+                                                <div className="font-bold text-sm text-slate-800">Expenses</div>
+                                                <div className="text-xs text-slate-500">{group.logs.length} Items</div>
+                                            </div>
+                                        </div>
+                                        <div className="text-right flex items-center gap-2">
+                                            <div className="font-bold text-red-600 text-sm">-{formatCurrency(group.totalAmt)}</div>
+                                            <Icon name={isOpen ? "ChevronUp" : "ChevronDown"} size={16} className="text-slate-400"/>
+                                        </div>
+                                    </div>
+                                    {isOpen && (
+                                        <div className="divide-y divide-slate-100">
+                                            {group.logs.map(e => (
+                                                <div key={e.firebaseId || e.id} className="p-3 flex justify-between items-center hover:bg-slate-50 transition-colors">
+                                                    <div>
+                                                        <div className="font-bold text-sm text-slate-800">{e.cat}</div>
+                                                        <div className="text-xs text-slate-500 truncate w-32">{e.notes}</div>
+                                                    </div>
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="font-bold text-red-600 text-sm">{formatCurrency(e.amt)}</div>
+                                                        <div className="flex flex-col gap-1">
+                                                            <button onClick={(ev)=>{ev.stopPropagation(); openExpenseModal(e)}} className="text-blue-400 hover:text-blue-600"><Icon name="Edit2" size={14}/></button>
+                                                            <button onClick={(ev)=>{ev.stopPropagation(); setDeleteConfig({type:'expenses',firebaseId:e.firebaseId});}} className="text-red-300 hover:text-red-500"><Icon name="Trash2" size={14}/></button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>}
+
+                    {tab === 'billing' && <div className="p-4 space-y-4">
+                        <div className="flex gap-1 mb-2"><button onClick={()=>setBillingTab('pos')} className={`flex-1 btn ${billingTab==='pos'?'btn-primary':'btn-secondary'}`}>POS</button><button onClick={()=>setBillingTab('monthly')} className={`flex-1 btn ${billingTab==='monthly'?'btn-primary':'btn-secondary'}`}>Monthly</button></div>
+                        {billingTab === 'pos' && <div className="card">
+                            <h3 className="font-bold mb-2">POS Billing</h3>
+                            <div className="flex gap-2 mb-2">
+                                <div className="flex-1">
+                                    <label>Customer Name</label>
+                                    <input 
+                                        list="poscust" 
+                                        value={billCust.name} 
+                                        onChange={handlePosCustChange} 
+                                        placeholder="Search or Type Name" 
+                                        className="border p-2 rounded w-full"
+                                    />
+                                    <datalist id="poscust">
+                                        {customers.map(c=><option key={c.id} value={c.name}/>)}
+                                    </datalist>
+                                </div>
+                                <div className="flex-1">
+                                    <label>Phone</label>
+                                    <input 
+                                        type="number" 
+                                        value={billCust.phone} 
+                                        onChange={e => setBillCust({...billCust, phone: e.target.value})} 
+                                        placeholder="Mobile No" 
+                                        className="border p-2 rounded w-full"
+                                    />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 mt-2">
+                                <div><label>Item</label><select className="text-xs p-1" value={billInput.item} onChange={e=>setBillInput({...billInput,item:e.target.value})}><option>Buffalo Milk</option><option>Cow Milk</option><option>Ghee</option><option>Paneer</option></select></div>
+                                <div><label>Qty</label><input type="number" value={billInput.qty} onChange={e=>setBillInput({...billInput,qty:Number(e.target.value)})}/></div>
+                                <div><label>Rate</label><input type="number" value={billInput.rate} onChange={e=>setBillInput({...billInput,rate:Number(e.target.value)})}/></div>
+                            </div>
+                            <button onClick={()=>setBillItems([...billItems,{...billInput, id:Date.now(), total:billInput.qty*billInput.rate}])} className="btn btn-secondary mt-2">+ Add Item</button>
+                            <div className="mt-4 border-t pt-2">
+                                {billItems.map(i=>(
+                                    <div key={i.id} className="flex justify-between items-center text-xs py-2 border-b last:border-0">
+                                                <div className="flex items-center gap-2">
+                                                    <button onClick={() => removeBillItem(i.id)} className="text-red-500 bg-red-50 p-1 rounded hover:bg-red-100"><Icon name="Trash2" size={14}/></button>
+                                                    <span>{i.item} <span className="text-slate-400">x{i.qty}</span></span>
+                                                </div>
+                                                <span className="font-bold">{formatCurrency(i.total)}</span>
+                                    </div>
+                                ))}
+                                <div className="flex justify-between font-bold text-lg mt-2"><span>Total</span><span>{formatCurrency(billItems.reduce((s,i)=>s+i.total,0))}</span></div>
+                            </div>
+                            <div className="flex gap-2 mt-4">
+                                <button onClick={()=>setReceiptPreview({type:'pos', items: billItems, total: billItems.reduce((s,i)=>s+i.total,0), cust: billCust})} className="btn btn-primary flex-1">Preview Bill</button>
+                                <button onClick={shareOnWhatsApp} className="btn btn-primary flex-1 !bg-green-600 flex gap-2"><Icon name="MessageCircle" size={16}/> WhatsApp</button>
+                            </div>
+                        </div>}
+
+                        {billingTab === 'monthly' && <div className="card">
+                            <h3 className="font-bold mb-2">Monthly Report</h3>
+                            <label>Month</label><input type="month" className="border p-2 rounded w-full" value={reportMonth} onChange={e=>setReportMonth(e.target.value)}/>
+                           <div className="max-h-48 overflow-y-auto mt-4 border border-slate-200 rounded-lg custom-scroll bg-white shadow-sm">
+  
+  <div className="flex items-center border-b border-slate-200 bg-slate-50 py-2 px-3 sticky top-0 z-10 text-xs font-bold text-slate-700 uppercase tracking-wide">
+    <span className="w-8"></span> 
+    <span className="flex-1 text-left">Customer</span>
+    <span className="w-16 text-right">Total</span>
+    <span className="w-10"></span> 
+  </div>
+
+  <div className="flex flex-col">
+    {monthlyReportData.map((d, i) => {
+        const cust = customers.find(c => c.id === d.id) || {};
+        return (
+      <div 
+        key={i} 
+        className="flex items-center py-2.5 px-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors duration-150 text-xs text-slate-800"
+      >
+        <span className="w-8 text-center" onClick={() => toggleReportCust(d.id)}>
+             <input type="checkbox" checked={reportSelectedCustIds.includes(d.id)} onChange={() => {}} className="w-4 h-4 cursor-pointer accent-blue-600"/>
+        </span>
+
+        <div className="flex-1 flex flex-col justify-center overflow-hidden" onClick={() => toggleReportCust(d.id)}>
+          <span className="truncate font-medium text-sm" title={d.name}>{d.name}</span>
+          <span className="text-[10px] text-slate-500">{formatLiters(d.liters)}</span>
+        </div>
+
+        <span className="w-16 text-right font-bold text-slate-800 text-sm">{formatCurrency(d.total)}</span>
+        
+        <div className="w-20 flex justify-end gap-2 pl-2">
+            <button onClick={() => openWhatsAppForMonthly(d, cust.phone)} className="text-green-600 p-1 hover:bg-green-100 rounded" title="WhatsApp"><Icon name="MessageCircle" size={16}/></button>
+            <button onClick={() => generateAndShareImage(d.name, d.total, cust.phone, d.liters)} className="text-blue-600 p-1 hover:bg-blue-100 rounded" title="Download Image"><Icon name="Image" size={16}/></button>
+        </div>
+      </div>
+    );})}
+  </div>
+</div>
+                            <button onClick={()=>selectAllNonZero()} className="btn btn-secondary mt-2 w-full text-xs">Select All (Total {'>'} 0)</button>
+                            <button onClick={()=>setReceiptPreview({type:'monthly', data: monthlyReportData.filter(r => reportSelectedCustIds.includes(r.id))})} className="btn btn-primary mt-2">Generate Selected Bills</button>
+                        </div>}
+                    </div>}
+
+                    {/* MODALS */}
+                    {dataMenu && (
+                        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+                            <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+                                <div className="p-4 border-b flex justify-between items-center bg-slate-50">
+                                    <h3 className="font-bold text-lg text-slate-800">Settings</h3>
+                                    <button onClick={() => setDataMenu(false)} className="text-slate-500 hover:text-slate-800">
+                                        <Icon name="X" size={20} />
+                                    </button>
+                                </div>
+                                <div className="p-4 space-y-6 max-h-[80vh] overflow-y-auto">
+                                    <div className="space-y-2">
+                                        <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Data Migration</h4>
+                                        <button onClick={handleMigration} className="btn btn-secondary bg-orange-50 text-orange-700 border-orange-200 flex flex-col items-center justify-center py-3 gap-1 h-auto w-full">
+                                            <Icon name="Smartphone" size={18} className="text-orange-600"/>
+                                            <span className="text-xs font-medium">Upload from Browser Storage</span>
+                                        </button>
+                                        <label className="btn btn-secondary bg-blue-50 text-blue-700 border-blue-200 flex flex-col items-center justify-center py-3 gap-1 h-auto cursor-pointer w-full">
+                                            <Icon name="UploadCloud" size={18} className="text-blue-600"/>
+                                            <span className="text-xs font-medium">Upload Backup File (.json)</span>
+                                            <input type="file" accept=".json" className="hidden" onChange={handleJsonRestore}/>
+                                        </label>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Payments</h4>
+                                        <div>
+                                            <label className="text-xs font-semibold text-slate-600 mb-1 block">UPI ID (for QR Codes)</label>
+                                            <div className="relative">
+                                                <input 
+                                                    className="pl-9 border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
+                                                    placeholder="username@bank" 
+                                                    value={settings?.upi || ''} 
+                                                    onChange={e => setSettings({...settings, upi: e.target.value})} 
+                                                />
+                                                <div className="absolute left-3 top-3 text-slate-400"><Icon name="QrCode" size={16}/></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Application</h4>
+                                        <button onClick={() => setInstallHelp(true)} className="btn btn-secondary w-full justify-between group">
+                                            <div className="flex items-center gap-3">
+                                                <Icon name="Smartphone" size={18} className="text-slate-500"/>
+                                                <span className="text-sm font-medium">Install App</span>
+                                            </div>
+                                            <Icon name="ChevronRight" size={16} className="text-slate-300 group-hover:text-slate-500"/>
+                                        </button>
+                                    </div>
+                                    <div className="pt-2 border-t border-dashed">
+                                        <p className="text-[10px] text-center text-slate-400 mt-2">v16.0 • AI Enabled</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {installHelp && <div className="fixed inset-0 bg-black/90 z-[110] flex items-center justify-center p-6"><div className="bg-white rounded-xl w-full max-w-sm p-6 space-y-4"><h3 className="font-bold text-lg border-b pb-2">How to Install App</h3><div className="space-y-4"><div className="flex gap-3"><div className="text-2xl">🍎</div><div><b>iPhone (Safari)</b><p className="text-xs text-slate-500">Tap 'Share' icon below → Scroll down → Tap 'Add to Home Screen'.</p></div></div><div className="flex gap-3"><div className="text-2xl">🤖</div><div><b>Android (Chrome)</b><p className="text-xs text-slate-500">Tap '3 Dots' menu (top right) → Tap 'Add to Home Screen' or 'Install App'.</p></div></div></div><button onClick={()=>setInstallHelp(false)} className="btn-primary w-full mt-4">Got it!</button></div></div>}
+
+                    {warningModal && <div className="fixed inset-0 bg-black/80 z-[110] flex items-center justify-center p-6"><div className="bg-white rounded-xl w-full max-w-sm p-6 text-center shadow-2xl border-t-8 border-yellow-500"><div className="text-yellow-500 mb-4 flex justify-center"><Icon name="AlertTriangle" size={48}/></div><h3 className="font-bold text-xl mb-2">No Production!</h3><p className="text-sm text-slate-500 mb-6">No <strong>{warningModal.type}</strong> production logged for <strong>{warningModal.date}</strong>.</p><div className="space-y-2"><button onClick={()=>{setModal(null); setWarningModal(null); setTimeout(()=>openModal('production'),200)}} className="btn-primary">Log Production</button><button onClick={()=>confirmLog(true)} className="btn-secondary">Log Anyway</button></div></div></div>}
+
+                    {/* STARTUP ALERTS MODAL */}
+                    {startupAlerts && (
+                        <div className="fixed inset-0 bg-black/80 z-[200] flex items-center justify-center p-4">
+                            <div className="bg-white rounded-xl w-full max-w-sm p-0 overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-300">
+                                <div className="bg-red-600 p-4 text-white flex justify-between items-center">
+                                    <h3 className="font-bold flex items-center gap-2">
+                                        <Icon name="Bell" size={20} className="animate-bounce"/> 
+                                        Action Required
+                                    </h3>
+                                    <span className="bg-white/20 px-2 py-1 rounded text-xs font-bold">
+                                        {startupAlerts.length} Pending
+                                    </span>
+                                </div>
+                                
+                                <div className="p-4 max-h-[60vh] overflow-y-auto space-y-3 bg-slate-50">
+                                    {startupAlerts.map(alert => (
+                                        <div key={alert.id} className="bg-white p-3 rounded-lg border-l-4 border-red-500 shadow-sm">
+                                            <div className="font-bold text-slate-800">{alert.title}</div>
+                                            <div className="text-sm text-slate-600 mt-1">{alert.desc}</div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="p-4 border-t bg-white">
+                                    <button 
+                                        onClick={() => setStartupAlerts(null)} 
+                                        className="w-full bg-slate-800 text-white font-bold py-3 rounded-lg hover:bg-slate-700 transition-colors"
+                                    >
+                                        Acknowledge & Close
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {deleteConfig && (
+                        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+                            <div className="bg-white rounded-xl p-6 text-center w-full max-w-xs shadow-2xl transform transition-all scale-100">
+                                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 mb-4">
+                                    <Icon name="AlertTriangle" size={24} className="text-red-600" />
+                                </div>
+                                <h3 className="font-bold text-lg text-slate-800">Delete Record?</h3>
+                                <p className="text-sm text-slate-500 mt-2 mb-6">This action cannot be undone.</p>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <button onClick={() => setDeleteConfig(null)} className="btn btn-secondary">
+                                        Cancel
+                                    </button>
+                                    <button onClick={handleDelete} className="btn btn-danger">
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {receiptPreview && <div className="fixed inset-0 bg-black/90 z-[120] flex items-center justify-center p-4">
+                        <div className="bg-white w-full max-w-md h-[80vh] flex flex-col rounded-lg">
+                            <div className="p-3 border-b flex justify-between"><h3 className="font-bold">Preview</h3><button onClick={()=>setReceiptPreview(null)} className="text-red-500 font-bold">X</button></div>
+                            <div className="flex-1 overflow-y-auto p-4 bg-gray-100">
+                                <div id="preview-area">
+                                    {receiptPreview.type === 'pos' ? (
+                                        <div className="receipt-paper shadow-lg">
+                                            <div className="receipt-header">
+                                                <div className="receipt-brand">Gopala Dairy Farms</div>
+                                                <div>{new Date().toLocaleDateString()}</div>
+                                            </div>
+                                            <div className="receipt-divider"></div>
+                                            <div style={{marginBottom:'10px'}}>
+                                                <div><b>Customer:</b> {receiptPreview.cust.name || 'Guest'}</div>
+                                                <div><b>Phone:</b> {receiptPreview.cust.phone || '-'}</div>
+                                            </div>
+                                            <div className="receipt-divider"></div>
+                                            <div className="receipt-row receipt-bold" style={{marginBottom:'5px'}}>
+                                                <span style={{width:'40%'}}>Item</span>
+                                                <span style={{width:'20%', textAlign:'center'}}>Qty</span>
+                                                <span style={{width:'20%', textAlign:'right'}}>Rate</span>
+                                                <span style={{width:'20%', textAlign:'right'}}>Amt</span>
+                                            </div>
+                                            {receiptPreview.items.map((i,idx)=>(
+                                                <div key={idx} className="receipt-row" style={{marginBottom:'2px'}}>
+                                                    <span style={{width:'40%'}}>{i.item}</span>
+                                                    <span style={{width:'20%', textAlign:'center'}}>{i.qty}</span>
+                                                    <span style={{width:'20%', textAlign:'right'}}>{i.rate}</span>
+                                                    <span style={{width:'20%', textAlign:'right'}}>{formatCurrency(i.total)}</span>
+                                                </div>
+                                            ))}
+                                            <div className="receipt-divider"></div>
+                                            <div className="receipt-row receipt-bold" style={{fontSize:'14px'}}>
+                                                <span>TOTAL</span>
+                                                <span>{formatCurrency(receiptPreview.total)}</span>
+                                            </div>
+                                            
+                                            {/* QR Code Section */}
+                                            {settings?.upi && (
+                                                <div className="qr-container">
+                                                    <div className="qr-label">Scan to Pay</div>
+                                                    <img src={generateUpiString(settings.upi, receiptPreview.cust.name, receiptPreview.total)} alt="QR" width="120" height="120" />
+                                                    <div className="qr-label" style={{marginTop:'4px', fontSize:'9px'}}>{settings.upi}</div>
+                                                </div>
+                                            )}
+                                            
+                                            <div className="receipt-footer">गोपाला का वादा, शुद्धता सबसे ज्यादा</div>
+                                        </div>
+                                    ) : (
+                                        // Monthly Bulk Print
+                                        receiptPreview.data.map((r, i) => {
+                                           const cust = customers.find(c => c.id === r.id) || {};
+                                           return (
+                                               <div key={i} className="receipt-paper shadow-lg" style={{marginBottom: '20px'}}>
+                                                    <div className="receipt-header">
+                                                        <div className="receipt-brand">Gopala Dairy Farms</div>
+                                                        <div>Month: {reportMonth}</div>
+                                                    </div>
+                                                    <div className="receipt-divider"></div>
+                                                    <div style={{marginBottom:'10px'}}>
+                                                        <div><b>Customer:</b> {r.name}</div>
+                                                        <div><b>Phone:</b> {cust.phone || '-'}</div>
+                                                    </div>
+                                                    <div className="receipt-divider"></div>
+                                                    <div className="receipt-row receipt-bold" style={{marginBottom:'5px'}}>
+                                                        <span>Description</span>
+                                                        <span>Amount</span>
+                                                    </div>
+                                                    <div className="receipt-row">
+                                                        <span>Total Milk ({r.liters.toFixed(1)} L)</span>
+                                                        <span>{formatCurrency(r.total)}</span>
+                                                    </div>
+                                                    <div className="receipt-divider"></div>
+                                                    <div className="receipt-row receipt-bold" style={{fontSize:'14px'}}>
+                                                        <span>TOTAL PAYABLE</span>
+                                                        <span>{formatCurrency(r.total)}</span>
+                                                    </div>
+
+                                                    {/* QR Code Section */}
+                                                    {settings?.upi && (
+                                                        <div className="qr-container">
+                                                            <div className="qr-label">Scan to Pay</div>
+                                                            <img src={generateUpiString(settings.upi, r.name, Math.round(r.total))} alt="QR" width="100" height="100" />
+                                                            <div className="qr-label" style={{marginTop:'4px', fontSize:'9px'}}>{settings.upi}</div>
+                                                        </div>
+                                                    )}
+
+                                                    <div className="receipt-footer">गोपाला का वादा, शुद्धता सबसे ज्यादा<br/>Please pay by month end.</div>
+                                                    <div className="cut-line"></div>
+                                               </div>
+                                           );
+                                        })
+                                    )}
+                                </div>
+                            </div>
+                            <div className="p-3 border-t flex gap-2">
+                                <button onClick={shareReceiptImage} className="btn btn-secondary flex-1 shadow-lg">Share Receipt</button>
+                                <button onClick={()=>{
+                                const c=document.getElementById('preview-area').innerHTML; 
+                                const w=window.open('','_blank'); 
+                                w.document.write(`<html><head><title>Print Receipt</title><style>
+                                    body{margin:0;padding:0;}
+                                    .receipt-paper { font-family: monospace; width: 80mm; margin: 0 auto; padding: 10px; font-size: 12px; }
+                                    .receipt-header { text-align: center; }
+                                    .receipt-brand { font-size: 16px; font-weight: bold; }
+                                    .receipt-divider { border-top: 1px dashed #000; margin: 5px 0; }
+                                    .receipt-row { display: flex; justify-content: space-between; }
+                                    .receipt-bold { font-weight: bold; }
+                                    .receipt-footer { text-align: center; font-size: 10px; margin-top: 10px; }
+                                    .cut-line { border-top: 2px dotted #000; margin: 20px 0; content: 'Cut Here'; text-align: center; font-size: 8px;}
+                                    .qr-container { display: flex; flex-direction: column; align-items: center; margin-top: 10px; }
+                                    .qr-label { font-size: 10px; font-weight: bold; }
+                                </style></head><body>${c}</body></html>`); 
+                                w.document.close(); 
+                                setTimeout(()=>w.print(),500);
+                            }} className="btn btn-primary flex-1 shadow-lg">Print / PDF</button></div>
+                        </div>
+                    </div>}
+
+                    {/* MODALS */}
+                    {modal && <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl w-full max-w-sm p-5 max-h-[90vh] overflow-y-auto">
+                        <div className="flex justify-between items-center mb-4 border-b pb-2"><h3 className="font-bold text-blue-900 capitalize">{getModalTitle()}</h3><button onClick={()=>setModal(null)}><Icon name="X"/></button></div>
+                        
+                        {/* ANIMAL FORM (TABBED) */}
+                        {modal === 'animal' && <div className="flex flex-col h-full">
+                             {/* Tabs */}
+                             <div className="flex border-b mb-4">
+                                <button onClick={()=>setAnimalTab('profile')} className={`flex-1 pb-2 text-sm font-bold ${animalTab==='profile'?'text-blue-600 border-b-2 border-blue-600':'text-slate-400'}`}>Profile</button>
+                                <button onClick={()=>setAnimalTab('health')} className={`flex-1 pb-2 text-sm font-bold ${animalTab==='health'?'text-blue-600 border-b-2 border-blue-600':'text-slate-400'}`}>Health</button>
+                                <button onClick={()=>setAnimalTab('insurance')} className={`flex-1 pb-2 text-sm font-bold ${animalTab==='insurance'?'text-blue-600 border-b-2 border-blue-600':'text-slate-400'}`}>Insurance</button>
+                             </div>
+
+                             {/* Tab Content */}
+                             <div className="flex-1 overflow-y-auto space-y-4">
+                                {animalTab === 'profile' && (
+                                    <>
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div onClick={()=>setFormData({...formData,type:'Buffalo'})} className={`cursor-pointer border-2 rounded-xl p-3 flex flex-col items-center justify-center transition-all ${formData.type==='Buffalo'?'border-blue-600 bg-blue-50':'border-slate-200'}`}>
+                                                    <div className="text-2xl mb-1">🐃</div>
+                                                    <span className="font-bold text-sm">Buffalo</span>
+                                                </div>
+                                                <div onClick={()=>setFormData({...formData,type:'Cow'})} className={`cursor-pointer border-2 rounded-xl p-3 flex flex-col items-center justify-center transition-all ${formData.type==='Cow'?'border-orange-500 bg-orange-50':'border-slate-200'}`}>
+                                                    <div className="text-2xl mb-1">🐄</div>
+                                                    <span className="font-bold text-sm">Cow</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div><label>Tag ID</label><input className="border p-2 rounded w-full font-bold" placeholder="B-101" value={formData.tag} onChange={e=>setFormData({...formData,tag:e.target.value})}/></div>
+                                                <div><label>Name</label><input className="border p-2 rounded w-full" placeholder="Kaali" value={formData.name} onChange={e=>setFormData({...formData,name:e.target.value})}/></div>
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div><label>Breed</label><select className="border p-2 rounded w-full" value={formData.breed} onChange={e=>setFormData({...formData,breed:e.target.value})}><option>Select</option>{BREEDS[formData.type||'Buffalo'].map(b=><option key={b}>{b}</option>)}</select></div>
+                                                <div>
+                                                    <label>Status</label>
+                                                    <div className="flex gap-1 overflow-x-auto pb-1">
+                                                        {['Milking','Dry','Pregnant','Sick'].map(s => (
+                                                            <span key={s} onClick={()=>setFormData({...formData,status:s})} className={`px-2 py-1 rounded-full text-[10px] font-bold border cursor-pointer whitespace-nowrap ${formData.status===s?'bg-slate-800 text-white':'bg-white text-slate-600'}`}>{s}</span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                    </>
+                                )}
+
+                                {animalTab === 'health' && (
+                                    <>
+                                            {/* Vaccination List */}
+                                            <div>
+                                                <label>Vaccination History</label>
+                                                {(!formData.vaccinations || formData.vaccinations.length === 0) ? (
+                                                    <div className="text-xs text-slate-400 italic mb-2">No vaccinations recorded yet.</div>
+                                                ) : (
+                                                    <div className="space-y-2 mb-4">
+                                                        {formData.vaccinations.map((v, i) => (
+                                                            <div key={i} className="flex justify-between items-center bg-white border p-2 rounded text-xs shadow-sm">
+                                                                <div>
+                                                                    <div className="font-bold text-slate-800">{v.name}</div>
+                                                                    <div className="text-slate-500">Date: {v.date} | Next: {v.nextDue}</div>
+                                                                </div>
+                                                                <button onClick={()=>deleteVaccination(v.id)} className="text-red-500 p-1 bg-red-50 rounded"><Icon name="Trash2" size={14}/></button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {/* Add New Vaccine Card */}
+                                            <div className="bg-blue-50 p-4 rounded-xl border border-blue-200">
+                                                <h4 className="font-bold text-xs text-blue-800 mb-3 uppercase flex items-center gap-1"><Icon name="Syringe" size={14}/> Record New Vaccination</h4>
+                                                <div className="space-y-3">
+                                                    <div><label>Vaccine Name</label><input className="border p-2 rounded w-full bg-white" placeholder="e.g. FMD" value={formData.vaccineName} onChange={e=>setFormData({...formData,vaccineName:e.target.value})}/></div>
+                                                    <div><label>Date Administered</label><input type="date" className="border p-2 rounded w-full bg-white" value={formData.vaccineDate} onChange={e=>setFormData({...formData,vaccineDate:e.target.value})}/></div>
+                                                    <div className="grid grid-cols-2 gap-3">
+                                                        <div><label>Cost (₹)</label><input type="number" className="border p-2 rounded w-full bg-white" placeholder="0" value={formData.vaccineCost} onChange={e=>setFormData({...formData,vaccineCost:e.target.value})}/></div>
+                                                        <div><label>Repeat In</label><select className="border p-2 rounded w-full bg-white" value={formData.vaccineRepeat} onChange={e=>setFormData({...formData,vaccineRepeat:e.target.value})}><option value="30">30 Days</option><option value="90">90 Days</option><option value="180">6 Months</option><option value="365">1 Year</option></select></div>
+                                                    </div>
+                                                    <button onClick={addVaccination} className="w-full bg-blue-600 text-white font-bold py-2 rounded-lg shadow mt-2 hover:bg-blue-700">+ Add to Record</button>
+                                                </div>
+                                            </div>
+
+                                            <div className="bg-green-50 p-3 rounded-xl border border-green-200 mt-4">
+                                                <h4 className="font-bold text-xs text-green-800 mb-2 uppercase flex items-center gap-1"><Icon name="Activity" size={12}/> Reproduction</h4>
+                                                <div className="space-y-2">
+                                                    <div><label>Last Calving Date</label><input type="date" className="bg-white border p-2 rounded w-full" value={formData.lastCalving} onChange={e=>setFormData({...formData,lastCalving:e.target.value})}/></div>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div><label>Insemination (AI)</label><input type="date" className="bg-white border p-2 rounded w-full text-xs" value={formData.inseminationDate} onChange={e=>setFormData({...formData,inseminationDate:e.target.value})}/></div>
+                                                        <div><label>Pregnancy Check</label><input type="date" className="bg-white border p-2 rounded w-full text-xs" value={formData.pregnancyDate} onChange={e=>setFormData({...formData,pregnancyDate:e.target.value})}/></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                    </>
+                                )}
+
+                                {animalTab === 'insurance' && (
+                                    <div className="bg-yellow-50 p-3 rounded-xl border border-yellow-200">
+                                            <h4 className="font-bold text-xs text-yellow-800 mb-3 uppercase flex items-center gap-1"><Icon name="Shield" size={12}/> Insurance Policy</h4>
+                                            <div className="space-y-3">
+                                                <div><label>Policy Number</label><input className="bg-white border p-2 rounded w-full" placeholder="eg. POL-123456" value={formData.policyNo} onChange={e=>setFormData({...formData,policyNo:e.target.value})}/></div>
+                                                <div><label>Provider</label><input className="bg-white border p-2 rounded w-full" placeholder="eg. LIC / IFFCO" value={formData.provider} onChange={e=>setFormData({...formData,provider:e.target.value})}/></div>
+                                                <div className="grid grid-cols-2 gap-3">
+                                                    <div><label>Start Date</label><input type="date" className="bg-white border p-2 rounded w-full" value={formData.policyStart} onChange={e=>setFormData({...formData,policyStart:e.target.value})}/></div>
+                                                    <div><label>Expiry Date</label><input type="date" className="bg-white border p-2 rounded w-full" value={formData.policyExp} onChange={e=>setFormData({...formData,policyExp:e.target.value})}/></div>
+                                                </div>
+                                                <div><label>Annual Premium (₹)</label><input type="number" className="bg-white border p-2 rounded w-full" value={formData.premium} onChange={e=>setFormData({...formData,premium:e.target.value})}/></div>
+                                            </div>
+                                    </div>
+                                )}
+                             </div>
+
+                             <button 
+                                onClick={saveAnimal} 
+                                className="w-full mt-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-95 flex justify-center items-center gap-2"
+                             >
+                                <Icon name="Check" size={20} />
+                                Save Animal
+                             </button>
+                        </div>}
+
+                        {/* CUSTOMER FORM */}
+                        {modal === 'customer' && <div className="space-y-3">
+                            <div><label>Customer Name</label><input className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" placeholder="e.g. Sharma Ji" value={formData.name} onChange={e=>setFormData({...formData,name:e.target.value})}/></div>
+                            <div><label>Phone Number</label><input className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" placeholder="e.g. 9876543210" value={formData.phone} onChange={e=>setFormData({...formData,phone:e.target.value})}/></div>
+                            <div><label>Address / Map Link</label><input className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" placeholder="e.g. Market Road" value={formData.address} onChange={e=>setFormData({...formData,address:e.target.value})}/></div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <div><label>Subscription Start</label><input type="date" className="border p-2 rounded w-full" value={formData.startDate} onChange={e=>setFormData({...formData,startDate:e.target.value})}/></div>
+                                <div><label>Subscription End</label><input type="date" className="border p-2 rounded w-full" value={formData.endDate} onChange={e=>setFormData({...formData,endDate:e.target.value})}/></div>
+                            </div>
+                            <div className="flex items-center justify-start gap-3 p-3 w-full bg-yellow-50 hover:bg-yellow-100 border border-yellow-200 rounded transition-colors duration-200 cursor-pointer"
+         onClick={() => setFormData({ ...formData, isPaused: !formData.isPaused })}
+        >
+          <input 
+            type="checkbox" 
+            id="vacation-mode"
+            className="cursor-pointer accent-yellow-600 w-4 h-4"
+            checked={formData.isPaused} 
+            onChange={(e) => setFormData({ ...formData, isPaused: e.target.checked })}
+            onClick={(e) => e.stopPropagation()} 
+          />
+          <label 
+            htmlFor="vacation-mode" 
+            className="text-yellow-900 font-medium text-left cursor-pointer select-none flex-1"
+          >
+            Pause Subscription (Vacation Mode)
+          </label>
+        </div>
+                            <div className="bg-slate-50 p-2 rounded border"><label className="mb-2">Daily Subscription</label><div className="flex gap-2 items-center mb-2"><span className="text-[10px] font-bold w-8">BUFF</span><input type="number" className="border p-1 rounded w-16 placeholder:text-sm placeholder:font-sans" placeholder="Qty" value={formData.subBuffalo} onChange={e=>setFormData({...formData,subBuffalo:e.target.value})}/><input type="number" className="border p-1 rounded w-16 placeholder:text-sm placeholder:font-sans" placeholder="Rate" value={formData.priceBuffalo} onChange={e=>setFormData({...formData,priceBuffalo:e.target.value})}/></div><div className="flex gap-2 items-center"><span className="text-[10px] font-bold w-8">COW</span><input type="number" className="border p-1 rounded w-16 placeholder:text-sm placeholder:font-sans" placeholder="Qty" value={formData.subCow} onChange={e=>setFormData({...formData,subCow:e.target.value})}/><input type="number" className="border p-1 rounded w-16 placeholder:text-sm placeholder:font-sans" placeholder="Rate" value={formData.priceCow} onChange={e=>setFormData({...formData,priceCow:e.target.value})}/></div></div>
+                            <button onClick={saveCustomer} className="btn-primary mt-4 w-full justify-center shadow-lg py-3 rounded-lg">Add Customer</button>
+                        </div>}
+
+                        {/* MILK LOG FORM (Reordered) */}
+                        {modal === 'milk' && <div className="space-y-3">
+                            {/* TABS MOVED TO TOP */}
+                            <div className="flex bg-slate-100 p-1 rounded mb-2">
+                                <button onClick={()=>setIsCustomerSale(false)} className={`flex-1 text-xs py-2 rounded font-bold ${!isCustomerSale?'bg-white shadow':''}`}>Walk-in</button>
+                                <button onClick={()=>setIsCustomerSale(true)} className={`flex-1 text-xs py-2 rounded font-bold ${isCustomerSale?'bg-white shadow':''}`}>Delivery</button>
+                            </div>
+                            
+                            {/* SHARED DATE/SHIFT (Now below tabs) */}
+                            <div className="flex gap-2">
+                                <div className="flex-1"><label>Date</label><input type="date" className="border p-2 rounded w-full" value={formData.date} onChange={e=>setFormData({...formData,date:e.target.value})}/></div>
+                                <div className="flex-1"><label>Shift</label><select className="border p-2 rounded w-full" value={formData.shift} onChange={e=>setFormData({...formData,shift:e.target.value})}><option>Morning</option><option>Evening</option></select></div>
+                            </div>
+
+                            {/* CONTENT */}
+                            {isCustomerSale ? (
+                                <>
+                                    <div className="max-h-48 overflow-y-auto border rounded p-2 custom-scroll mb-2 bg-white">
+  {/* Header Section */}
+  <div className="flex justify-between items-center border-b pb-2 mb-2 sticky top-0 bg-white z-10">
+    <span className="text-xs font-bold text-gray-700">Select Active Customers</span>
+    <button 
+      onClick={toggleAllCust} 
+      className="text-xs text-blue-600 font-semibold hover:underline"
+    >
+      All
+    </button>
+  </div>
+
+  {/* Customer List */}
+  <div className="flex flex-col">
+    {customers.filter(c => !c.isPaused).map(c => (
+      <div 
+        key={c.id} 
+        className="flex items-center justify-start gap-3 p-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 cursor-pointer transition-colors duration-150" 
+        onClick={() => toggleCust(c.id)}
+      >
+        <input 
+          type="checkbox" 
+          checked={selectedCustIds.includes(c.id)} 
+          onChange={() => {}} // Handled by parent div onClick
+          className="w-4 h-4 accent-blue-600 cursor-pointer flex-shrink-0"
+        />
+        <div className="flex-1 text-left select-none">
+          <span className="text-sm font-bold text-slate-800 block leading-tight">
+            {c.name}
+          </span>
+          <span className="text-xs text-slate-500 mt-0.5 block">
+            Buff: {c.subBuffalo}L | Cow: {c.subCow}L
+          </span>
+        </div>
+      </div>
+    ))}
+  </div>
+</div>
+                                    <div className="flex gap-3 mt-4 w-full">
+  {/* Delivered Button - Green/Success */}
+  <button 
+    onClick={() => { formData.deliveryStatus = 'delivered'; confirmLog(); }} 
+    className="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow hover:shadow-md transition-all duration-200 active:scale-95"
+  >
+    Mark Delivered
+  </button>
+
+  {/* Skipped Button - Red/Danger */}
+  <button 
+    onClick={() => { formData.deliveryStatus = 'skipped'; confirmLog(); }} 
+    className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 border border-red-200 font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:shadow transition-all duration-200 active:scale-95"
+  >
+    Mark Skipped
+  </button>
+</div>
+                                </>
+                            ) : (
+                                <div>
+                                    <div><label>Customer Name</label><input className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" placeholder="Guest" value={formData.customer} onChange={e=>setFormData({...formData,customer:e.target.value})}/></div>
+                                    <div><label>Liters</label><input type="number" className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.amt} onChange={e=>setFormData({...formData,amt:e.target.value})} placeholder="e.g. 2.5"/></div>
+                                    <div><label>Price</label><input type="number" className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.price} onChange={e=>setFormData({...formData,price:e.target.value})} placeholder="e.g. 60"/></div>
+                                    <button 
+  onClick={confirmLog} 
+  className="w-full mt-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-95 flex justify-center items-center gap-2"
+>
+  <Icon name="Check" size={20} />
+  + Log Retail
+</button>
+                                </div>
+                            )}
+                        </div>}
+
+                        {/* OTHER LOG FORMS (Prod, Expense, CMS) */}
+                        {(modal === 'production' || modal === 'expense' || modal === 'cms') && <div className="space-y-3">
+                            {modal !== 'expense' && <div className="flex gap-2"><div className="flex-1"><label>Date</label><input type="date" className="border p-2 rounded w-full" value={formData.date} onChange={e=>setFormData({...formData,date:e.target.value})}/></div><div className="flex-1"><label>Shift</label><select className="border p-2 rounded w-full" value={formData.shift} onChange={e=>setFormData({...formData,shift:e.target.value})}><option>Morning</option><option>Evening</option></select></div></div>}
+                            {modal === 'expense' && <div><label>Date</label><input type="date" className="border p-2 rounded w-full" value={formData.date} onChange={e=>setFormData({...formData,date:e.target.value})}/></div>}
+                            
+                            {modal === 'production' && <div>
+                                <div className="flex gap-2 mb-2"><button onClick={()=>setFormData({...formData,type:'Buffalo'})} className={`flex-1 p-2 border rounded ${formData.type==='Buffalo'?'bg-blue-600 text-white':''}`}>Buffalo</button><button onClick={()=>setFormData({...formData,type:'Cow'})} className={`flex-1 p-2 border rounded ${formData.type==='Cow'?'bg-blue-600 text-white':''}`}>Cow</button></div>
+                                <div><label>Select Animal [Optional]</label><select className="border p-2 rounded w-full" value={formData.animal||''} onChange={e=>setFormData({...formData,animal:e.target.value})}><option value="">Bulk (Whole Herd)</option>{livestock.filter(a => a.type === formData.type).map(a=><option key={a.id} value={a.name}>{a.name} ({a.tag})</option>)}</select></div>
+                                <div><label>Total Liters</label><input type="number" className="border p-2 rounded w-full text-lg font-bold placeholder:text-sm placeholder:font-sans" placeholder="e.g. 50.5" value={formData.amt} onChange={e=>setFormData({...formData,amt:e.target.value})}/></div>
+                                <button 
+  onClick={confirmLog} 
+  className="w-full mt-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-95 flex justify-center items-center gap-2"
+>
+  <Icon name="Check" size={20} />
+  + Log Production
+</button>
+                            </div>}
+
+                            {modal === 'expense' && <div>
+                                <div><label>Category</label><select className="border p-2 rounded w-full" value={formData.cat} onChange={e=>setFormData({...formData,cat:e.target.value})}><option>Feed</option><option>Medical</option><option>Labor</option><option>Other</option></select></div>
+                                <div><label>Amount</label><input type="number" className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.amt} onChange={e=>setFormData({...formData,amt:e.target.value})} placeholder="e.g. 500"/></div>
+                                <div><label>Notes</label><input className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.notes} onChange={e=>setFormData({...formData,notes:e.target.value})} placeholder="e.g. Doctor Fee"/></div>
+                                <button 
+  onClick={confirmLog} 
+  className="w-full mt-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-95 flex justify-center items-center gap-2"
+>
+  <Icon name="Check" size={20} />
+  Save Expense
+</button>
+                            </div>}
+
+                             {modal === 'cms' && <div>
+                                <div className="flex gap-2 mb-2">
+      {['Buffalo', 'Cow', 'Mix'].map(t => (
+        <button
+          key={t}
+          onClick={() => setFormData({...formData, type: t})}
+          className={`flex-1 p-2 border rounded text-xs font-bold ${formData.type === t ? 'bg-blue-600 text-white' : 'bg-slate-50'}`}
+        >
+          {t}
+        </button>
+      ))}
+    </div>
+                                <div><label>Center</label><select className="border p-2 rounded w-full" value={formData.center} onChange={e=>setFormData({...formData,center:e.target.value})}>{DAIRIES.map(d=><option key={d}>{d}</option>)}</select></div>
+                                <div className="grid grid-cols-2 gap-2"><div><label>Qty (L)</label><input type="number" className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.qty} onChange={e=>setFormData({...formData,qty:e.target.value})} placeholder="e.g. 50"/></div><div><label>Rate (₹/L)</label><input type="number" className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.rate} onChange={e=>setFormData({...formData,rate:e.target.value})} placeholder="e.g. 45"/></div></div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div><label>Fat %</label><input type="number" step="0.1" className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.fat} onChange={e=>setFormData({...formData,fat:e.target.value})} placeholder="e.g. 6.5"/></div>
+                                    <div><label>SNF</label><input type="number" step="0.1" className="border p-2 rounded w-full placeholder:text-sm placeholder:font-sans" value={formData.snf} onChange={e=>setFormData({...formData,snf:e.target.value})} placeholder="e.g. 8.5"/></div>
+                                </div>
+                                <button 
+  onClick={confirmLog} 
+  className="w-full mt-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-95 flex justify-center items-center gap-2"
+>
+  <Icon name="Check" size={20} />
+  Save Wholesale Log
+</button>
+                             </div>}
+                        </div>}
+
+                    </div></div>}
+
+                    {/* --- GOPALA AI CHAT TAB --- */}
+                    {tab === 'chat' && <div className="p-4 flex flex-col h-[calc(100vh-80px)]">
+                        <div className="flex-1 overflow-y-auto mb-4 flex flex-col space-y-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
+                            {chatHistory.map((m, i) => (
+                                <div key={i} className={`chat-bubble ${m.role === 'user' ? 'chat-user' : 'chat-ai'}`}>
+                                    {m.image && <img src={m.image} alt="User upload" className="image-preview mb-2" />}
+                                    {m.text}
+                                </div>
+                            ))}
+                            {isChatLoading && <div className="text-center text-xs text-slate-400 italic">Thinking...</div>}
+                        </div>
+                        <div className="flex gap-2 items-end">
+                            {/* Hidden File Input */}
+                            <input 
+                                type="file" 
+                                accept="image/*" 
+                                capture="environment" 
+                                className="hidden" 
+                                ref={fileInputRef} 
+                                onChange={handleImageUpload} 
+                            />
+                            
+                            {/* Camera Button or Image Preview */}
+                            {chatImage ? (
+                                <div className="preview-container">
+                                    <img src={chatImage} className="image-preview" />
+                                    <div className="remove-img" onClick={() => setChatImage(null)}>X</div>
+                                </div>
+                            ) : (
+                                <button 
+                                    onClick={() => fileInputRef.current.click()} 
+                                    className="bg-slate-200 text-slate-600 p-3 rounded-lg shadow-sm hover:bg-slate-300"
+                                >
+                                    <Icon name="Camera" size={20} />
+                                </button>
+                            )}
+
+                            <input 
+                                className="flex-1 border p-2 rounded-lg shadow-sm" 
+                                placeholder="Ask or upload photo..." 
+                                value={chatInput} 
+                                onChange={e => setChatInput(e.target.value)}
+                                onKeyPress={e => e.key === 'Enter' && handleSendMessage()}
+                            />
+                            <button 
+                                onClick={handleSendMessage} 
+                                className="bg-blue-600 text-white p-3 rounded-lg shadow-md hover:bg-blue-700"
+                                disabled={isChatLoading}
+                            >
+                                <Icon name="Send" size={20} />
+                            </button>
+                        </div>
+                    </div>}
+
+                    {/* FOOTER */}
+                    <div className="fixed bottom-0 w-full max-w-md md:max-w-2xl lg:max-w-3xl left-1/2 -translate-x-1/2 bg-white border-t grid grid-cols-7 text-[10px] text-slate-500 z-40 shadow-lg pb-safe">
+                        {['dashboard','herd','customers','milk','finances','billing', 'chat'].map(id => (
+                            <button key={id} onClick={()=>setTab(id)} className={`flex flex-col items-center py-3 ${tab===id?'text-blue-600 font-bold':''}`}>
+                                <Icon name={id==='dashboard'?'LayoutDashboard':id==='herd'?'LayoutList':id==='customers'?'Users':id==='milk'?'Droplet':id==='finances'?'IndianRupee':id==='billing'?'Receipt':'MessageSquare'} size={20}/>
+                                <span className="capitalize mt-1">{id==='chat' ? 'Gopala AI' : id}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
